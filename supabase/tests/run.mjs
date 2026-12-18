@@ -294,6 +294,65 @@ await rpc(admin, "set_attendance_threshold", { pct: 75 });
 ok((await db.query("select attendance_min_pct from public.app_settings")).rows[0].attendance_min_pct === 75, "admins can change the threshold");
 await rpc(admin, "set_attendance_threshold", { pct: 50 });
 
+console.log("A student's page shows only courses the instructor teaches");
+const inst2 = await signUp("karan.das@gmail.com", "Karan Das");
+await db.exec(`update public.profiles set role = 'instructor' where id = '${inst2}'`);
+const [{ id: dom2 }] = (await db.query("insert into public.domains (name) values ('SQL') returning id")).rows;
+const course2 = await rpc(inst2, "upsert_course", { name: "SQL Batch 2", domain_id: dom2, starts_on: "2027-01-04", ends_on: "2027-02-26", seats: 10, schedule_text: "", description: "", status: "open" });
+await rpc(stu, "request_enrollment", { course_id: course2 });
+await rpc(inst2, "decide_enrollment", { enrollment_ids: (await as(inst2, "select id from public.enrollments where course_id = $1", [course2])).map((r) => r.id), approve: true });
+const ses2 = (await db.query("insert into public.sessions (course_id, starts_at, duration_min, topic) values ($1, now() - interval '3 hours', 60, 'Joins') returning id", [course2])).rows[0].id;
+await rpc(inst2, "set_attendance", { session_id: ses2, student_id: stu, status: "present" });
+const seenBy = async (who) => ({
+  courses: (await as(who, "select course_id from public.enrollments where student_id = $1", [stu])).map((r) => r.course_id),
+  subs: (await as(who, "select a.course_id from public.submissions s join public.assignments a on a.id = s.assignment_id where s.student_id = $1", [stu])).map((r) => r.course_id),
+  grades: (await as(who, "select g.submission_id from public.grades g join public.submissions s on s.id = g.submission_id where s.student_id = $1", [stu])).length,
+  att: (await as(who, "select x.course_id from public.attendance t join public.sessions x on x.id = t.session_id where t.student_id = $1", [stu])).map((r) => r.course_id),
+});
+const k = await seenBy(inst2), p1 = await seenBy(inst), ad = await seenBy(admin);
+ok((await as(inst2, "select full_name from public.profiles where id = $1", [stu]))[0]?.full_name === "Emily Chen", "an instructor can see a student in their course");
+ok(k.courses.join() === course2 && p1.courses.join() === course, "each instructor sees the student's enrollment only in their own course");
+ok(k.subs.length === 0 && k.grades === 0, "another instructor can't see the student's submissions or grades from a course they don't teach");
+ok(p1.subs.length > 0 && p1.subs.every((c) => c === course) && p1.grades > 0, "the course's own instructor sees them");
+ok(k.att.every((c) => c === course2) && p1.att.every((c) => c === course) && p1.att.length > 0 && k.att.length === 1, "attendance is visible only to the instructor of that course");
+ok(ad.courses.length === 2 && ad.att.some((c) => c === course2), "admins see every course");
+await db.query("delete from public.sessions where id = $1", [ses2]);
+
+console.log("Folders in course content, students' own notes, GitHub assignments (0012)");
+await rpc(inst, "add_course_file", { course_id: course, kind: "note", title: "a.pdf", storage_path: `${course}/a.pdf`, size_bytes: 10, folder: "Week 1/Slides/" });
+await rpc(inst, "add_course_file", { course_id: course, kind: "note", title: "b.csv", storage_path: `${course}/b.csv`, size_bytes: 10, folder: "Week 1/Data" });
+await rpc(inst, "add_course_file", { course_id: course, kind: "note", title: "c.pdf", storage_path: `${course}/c.pdf`, size_bytes: 10, folder: "Week 10" });
+ok((await as(stu, "select folder from public.course_files where title = 'a.pdf'"))[0]?.folder === "Week 1/Slides", "an uploaded folder keeps its path, tidied");
+await fails(rpc(inst, "add_course_file", { course_id: course, kind: "note", title: "x", storage_path: `${course}/x`, size_bytes: 1, folder: "Week 1/../../etc" }), /can’t be used/, "a folder path can't climb out with ..");
+await fails(rpc(stu, "remove_course_folder", { course_id: course, folder: "Week 1" }), /permission/, "students can't remove folders");
+const gonePaths = await rpc(inst, "remove_course_folder", { course_id: course, folder: "Week 1" });
+ok(gonePaths.length === 2 && (await as(inst, "select title from public.course_files where title = 'c.pdf'")).length === 1, "removing a folder removes everything under it, and not 'Week 10'");
+const notePath = `${stu}/${course}/n1-notes.md`;
+await as(stu, "insert into storage.objects (bucket_id, name) values ('notes', $1)", [notePath]);
+await fails(as(stu2, "insert into storage.objects (bucket_id, name) values ('notes', $1)", [`${stu}/${course}/sneaky.md`]), /row-level security/, "a student can't upload into someone else's notes");
+await fails(as(stu3, "insert into storage.objects (bucket_id, name) values ('notes', $1)", [`${stu3}/${course}/x.md`]), /row-level security/, "a student can't add notes to a course they're not in");
+const noteId = await rpc(stu, "add_student_note", { course_id: course, title: "notes.md", storage_path: notePath, size_bytes: 120 });
+await fails(rpc(stu, "add_student_note", { course_id: course, title: "x.md", storage_path: `${stu2}/${course}/x.md`, size_bytes: 1 }), /permission/, "a note must sit in the student's own folder");
+await fails(rpc(stu, "add_student_note", { course_id: course, title: "tool.exe", storage_path: `${stu}/${course}/t.exe`, size_bytes: 1 }), /programs/, "programs can't be kept as notes");
+ok((await as(stu, "select id from public.student_notes")).length === 1, "a student sees their own notes");
+ok((await as(inst, "select id from public.student_notes")).length === 0 && (await as(stu2, "select id from public.student_notes")).length === 0, "nobody else sees them, not even the instructor");
+ok((await as(inst, "select name from storage.objects where bucket_id = 'notes'")).length === 0, "the instructor can't read the stored note");
+await fails(rpc(stu2, "remove_student_note", { id: noteId }), /already gone/, "another student can't delete it");
+const extra = await rpc(stu, "add_student_note", { course_id: course, title: "more.md", storage_path: `${stu}/${course}/n2-more.md`, size_bytes: 5 });
+ok((await rpc(stu, "remove_student_note", { id: extra })) === `${stu}/${course}/n2-more.md`, "deleting a note returns its stored file");
+const gh = await rpc(inst, "upsert_assignment", { course_id: course, title: "Capstone", instructions: "", due_at: new Date(Date.now() + 5 * 864e5).toISOString(), allowed_types: [], late_policy: "accept", graders: [], rubric: [{ label: "Project", max_points: 10 }], publish: true, submit_via: "github" });
+await fails(rpc(stu, "begin_submission", { assignment_id: gh, files: [{ name: "a.py", size: 5, type: "x" }] }), /GitHub link/, "a GitHub assignment refuses files");
+await fails(rpc(stu, "submit_link", { assignment_id: asg, url: "https://github.com/emily/x" }), /takes files/, "a file assignment refuses a link");
+await fails(rpc(stu, "submit_link", { assignment_id: gh, url: "https://gitlab.com/emily/x" }), /repository’s link/, "only GitHub repository links");
+await rpc(stu, "submit_link", { assignment_id: gh, url: "https://github.com/emily-chen/capstone.git/" });
+const [ghs] = await as(inst, "select repo_url, current_version, status from public.submissions where assignment_id = $1", [gh]);
+ok(ghs?.repo_url === "https://github.com/emily-chen/capstone" && ghs.current_version === 1 && ghs.status === "submitted", "the link is handed in, tidied, and the instructor sees it");
+await rpc(stu, "submit_link", { assignment_id: gh, url: "https://github.com/emily-chen/capstone-v2" });
+ok((await as(stu, "select repo_url from public.submissions where assignment_id = $1", [gh]))[0]?.repo_url.endsWith("capstone-v2"), "the link can change before the due date");
+await fails(rpc(inst, "upsert_assignment", { id: gh, course_id: course, title: "Capstone", instructions: "", due_at: new Date(Date.now() + 5 * 864e5).toISOString(), allowed_types: [], late_policy: "accept", graders: [], rubric: [{ label: "Project", max_points: 10 }], publish: true, submit_via: "files" }), /can’t change/, "how it's handed in can't change once students have");
+await db.query("update public.assignments set due_at = now() - interval '1 hour' where id = $1", [gh]);
+await fails(rpc(stu, "submit_link", { assignment_id: gh, url: "https://github.com/emily-chen/other" }), /due date has passed/, "after the due date the link can't change");
+
 console.log("Resubmission, deactivation, closing");
 const b2 = await rpc(stu, "begin_submission", { assignment_id: asg, files: [{ name: "v2.py", size: 50, type: "text/x-python" }] });
 ok(b2.version === 2, "a resubmission gets version 2");
@@ -337,6 +396,7 @@ ok((await db.query("select count(*)::int n from private.contacts where user_id =
 const subsBefore = (await db.query("select count(*)::int n from public.submissions where student_id = $1", [stu])).rows[0].n;
 const s1 = await rpc(stu, "begin_delete_user", { user_id: stu });
 ok(subsBefore > 0 && s1.paths.length > 0, "a student can delete their own account; their stored files are listed for removal");
+ok(s1.note_paths?.length === 1 && s1.note_paths[0] === notePath, "their notes are listed for removal too");
 await db.query("delete from auth.users where id = $1", [stu]);
 const left = (await db.query("select (select count(*) from public.submissions where student_id = $1) + (select count(*) from public.enrollments where student_id = $1) + (select count(*) from public.profiles where id = $1) n", [stu])).rows[0].n;
 ok(Number(left) === 0, "their profile, enrollments, submissions and grades are deleted");

@@ -64,6 +64,7 @@ function AssignmentForm({ courseId, graders, a, defaultMb, onClose }: { courseId
   const box = useRef<HTMLDivElement>(null);
   const { act, pending } = useAct();
   const [types, setTypes] = useState<string[]>(a?.types ?? ["ipynb"]);
+  const [via, setVia] = useState<"files" | "github">(a?.submitVia ?? "files");
   const [pick, setPick] = useState<string[]>(a?.graders ?? graders.map((g) => g.id));
   const [rub, setRub] = useState<{ label: string; pts: string }[]>(a?.rubric ?? [{ label: "Correctness", pts: "6" }, { label: "Code quality", pts: "2" }, { label: "Explanation", pts: "2" }]);
   const locked = !!a?.graded; // scores point at these lines
@@ -77,7 +78,8 @@ function AssignmentForm({ courseId, graders, a, defaultMb, onClose }: { courseId
     const v = (n: string) => (f.querySelector(`[name="${n}"]`) as HTMLInputElement).value;
     const r = await act(() => A.saveAssignment({
       id: a?.id, courseId, title: v("title"), instructions: v("instructions"), dueDate: v("due"), dueTime: v("dueTime"), lateBlock: v("late") === "block",
-      types, graders: pick, rubric: rub.map((x) => ({ label: x.label, max_points: Number(x.pts) })), maxMb: Number(v("max_mb")) || null,
+      types: via === "github" ? ["any"] : types, graders: pick, rubric: rub.map((x) => ({ label: x.label, max_points: Number(x.pts) })),
+      maxMb: via === "github" ? null : Number(v("max_mb")) || null, submitVia: via,
     }));
     if (r.ok) {
       onClose();
@@ -97,6 +99,16 @@ function AssignmentForm({ courseId, graders, a, defaultMb, onClose }: { courseId
             <label className="fl"><span>Late work</span>
               <select className="inp" name="late" defaultValue={a?.lateBlock ? "block" : "accept"}><option value="accept">Accept, marked late</option><option value="block">Don’t accept</option></select>
             </label>
+            <div className="fl"><span>Students hand in</span>
+              <div className="seg" role="group">
+                {([["files", "Files"], ["github", "A GitHub link"]] as const).map(([k, l]) => (
+                  <button key={k} type="button" aria-pressed={via === k} disabled={!!a?.submitted && via !== k} onClick={() => setVia(k)}>{l}</button>
+                ))}
+              </div>
+              <div className="err" data-err="submit_via" />
+              <small>{a?.submitted ? "Can’t change once students have handed it in." : via === "github" ? "For projects built over time, like a capstone. Students paste their repository link and keep pushing to it." : "Students upload files on the portal."}</small>
+            </div>
+            {via === "files" && <>
             <div className="fl"><span>Accepted files</span>
               <div className="chips" data-name="types">
                 {TYPES.map((t) => (
@@ -116,6 +128,7 @@ function AssignmentForm({ courseId, graders, a, defaultMb, onClose }: { courseId
               <div className="err" data-err="max_mb" />
               <small>Per file. Notebooks with outputs or zipped datasets may need more.</small>
             </label>
+            </>}
             <div className="fl"><span>Graders</span>
               <div className="chips">
                 {graders.length ? graders.map((g) => (
@@ -165,37 +178,108 @@ export function AssignmentActions({ courseId, graders, a, defaultMb }: { courseI
 }
 
 // ---------------- course notes upload ----------------
-export function CourseFileDrop({ courseId }: { courseId: string }) {
-  const [busy, setBusy] = useState<string[]>([]);
-  const [over, setOver] = useState(false);
-  const router = useRouter();
-  const send = async (list: FileList | null) => {
-    if (!list?.length) return;
-    const files = [...list];
-    setBusy(files.map((f) => f.name));
-    for (const file of files) {
-      const intent = { name: file.name, size: file.size, type: file.type || "application/octet-stream" };
-      const b = await A.beginCourseFile(courseId, intent);
-      if (!b.ok) { toast(b.error, "exclamationmark_circle"); continue; }
-      const { path, url } = b.data as { path: string; url: string };
-      const put = await fetch(url, { method: "PUT", body: file, headers: { "content-type": intent.type, "x-upsert": "false" } }).catch(() => null);
-      if (!put?.ok) { toast(`${file.name} didn’t upload. Try again.`, "exclamationmark_circle"); continue; }
-      const r = await A.finishCourseFile(courseId, intent, path);
-      toast(r.ok ? r.message ?? "Uploaded" : r.error, r.ok ? undefined : "exclamationmark_circle");
+type Picked = { file: File; dir: string };
+const MAX_BATCH = 300;
+
+/** Files dropped or picked, with the folder each sits in ("Week 1/Slides"). Hidden files like .DS_Store are skipped. */
+async function fromDrop(dt: DataTransfer): Promise<Picked[]> {
+  const entries = [...dt.items].map((i) => i.webkitGetAsEntry?.()).filter((e): e is FileSystemEntry => !!e);
+  if (!entries.length) return [...dt.files].map((file) => ({ file, dir: "" }));
+  const out: Picked[] = [];
+  const walk = async (e: FileSystemEntry, dir: string): Promise<void> => {
+    if (e.name.startsWith(".")) return;
+    if (e.isFile) {
+      const file = await new Promise<File>((res, rej) => (e as FileSystemFileEntry).file(res, rej));
+      out.push({ file, dir });
+    } else if (e.isDirectory) {
+      const reader = (e as FileSystemDirectoryEntry).createReader();
+      const sub = dir ? `${dir}/${e.name}` : e.name;
+      for (;;) { // readEntries returns at most 100 at a time
+        const batch = await new Promise<FileSystemEntry[]>((res, rej) => reader.readEntries(res, rej));
+        if (!batch.length) break;
+        for (const x of batch) await walk(x, sub);
+      }
     }
-    setBusy([]);
+  };
+  for (const e of entries) await walk(e, "");
+  return out;
+}
+const fromInput = (list: FileList | null): Picked[] =>
+  [...(list ?? [])].filter((f) => !f.name.startsWith(".")).map((file) => {
+    const rel = file.webkitRelativePath || "";
+    return { file, dir: rel.includes("/") ? rel.slice(0, rel.lastIndexOf("/")) : "" };
+  });
+
+/**
+ * Uploads picked files straight to Storage, four at a time: the server reserves a
+ * path (begin), the browser PUTs the bytes, the server checks and records them (finish).
+ */
+function useUploader(begin: (f: { name: string; size: number; type: string }) => Promise<Result>, finish: (f: { name: string; size: number; type: string }, path: string, dir: string) => Promise<Result>) {
+  const [busy, setBusy] = useState<{ done: number; total: number; name: string } | null>(null);
+  const router = useRouter();
+  const send = async (picked: Picked[]) => {
+    if (!picked.length) return;
+    if (picked.length > MAX_BATCH) return toast(`That’s ${picked.length} files. Upload up to ${MAX_BATCH} at a time.`, "exclamationmark_circle");
+    let done = 0, failed = 0, lastError = "";
+    setBusy({ done, total: picked.length, name: picked[0].file.name });
+    const queue = [...picked];
+    const worker = async () => {
+      for (let p = queue.shift(); p; p = queue.shift()) {
+        const { file, dir } = p;
+        const intent = { name: file.name, size: file.size, type: file.type || "application/octet-stream" };
+        const b = await begin(intent);
+        const put = b.ok ? await fetch((b.data as { url: string }).url, { method: "PUT", body: file, headers: { "content-type": intent.type, "x-upsert": "false" } }).catch(() => null) : null;
+        const r = b.ok && put?.ok ? await finish(intent, (b.data as { path: string }).path, dir) : null;
+        if (!r?.ok) { failed++; lastError = !b.ok ? b.error : r && !r.ok ? r.error : `${file.name} didn’t upload. Try again.`; }
+        setBusy({ done: ++done, total: picked.length, name: file.name });
+      }
+    };
+    await Promise.all([worker(), worker(), worker(), worker()]);
+    setBusy(null);
+    if (failed) toast(picked.length === 1 ? lastError : `${failed} of ${picked.length} didn’t upload. ${lastError}`, "exclamationmark_circle");
+    else toast(picked.length === 1 ? `${picked[0].file.name} uploaded` : `${picked.length} files uploaded`);
     router.refresh();
   };
+  return { busy, send };
+}
+
+function DropZone({ title, hint, folders, uploader }: { title: string; hint: string; folders?: boolean; uploader: ReturnType<typeof useUploader> }) {
+  const [over, setOver] = useState(false);
+  const { busy, send } = uploader;
   return (
-    <label className={`drop${over ? " over" : ""}`} style={{ marginBottom: 4 }}
+    <div className={`drop${over ? " over" : ""}`} style={{ marginBottom: 4 }}
       onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
-      onDrop={(e) => { e.preventDefault(); setOver(false); send(e.dataTransfer.files); }}>
-      {busy.length ? <span className="spin" style={{ color: "var(--acc)", margin: "0 auto 8px", display: "block" }} /> : <I n="cloud_upload" />}
-      <b>{busy.length ? `Uploading ${busy.length === 1 ? busy[0] : busy.length + " files"}…` : "Drop slides or notes"}</b>
-      <div>Stored in the portal. Students can open them right away. Up to 50 MB each.</div>
-      <input type="file" multiple className="vh" disabled={!!busy.length} onChange={(e) => { send(e.target.files); e.target.value = ""; }} />
-    </label>
+      onDrop={async (e) => { e.preventDefault(); setOver(false); if (!busy) send(await fromDrop(e.dataTransfer)); }}>
+      {busy ? <span className="spin" style={{ color: "var(--acc)", margin: "0 auto 8px", display: "block" }} /> : <I n="cloud_upload" />}
+      <b>{busy ? (busy.total === 1 ? `Uploading ${busy.name}…` : `Uploading ${busy.done} of ${busy.total}…`) : title}</b>
+      <div>{hint}</div>
+      <div className="actions" style={{ justifyContent: "center", marginTop: 14 }}>
+        <label className={`btn s sm${busy ? " dis" : ""}`}>
+          <I n="doc" />Choose files
+          <input type="file" multiple className="vh" disabled={!!busy} onChange={(e) => { send(fromInput(e.target.files)); e.target.value = ""; }} />
+        </label>
+        {folders && (
+          <label className={`btn s sm${busy ? " dis" : ""}`}>
+            <I n="folder" />Choose a folder
+            <input type="file" multiple className="vh" disabled={!!busy} {...{ webkitdirectory: "" }} onChange={(e) => { send(fromInput(e.target.files)); e.target.value = ""; }} />
+          </label>
+        )}
+      </div>
+    </div>
   );
+}
+
+/** Instructor: drop files or whole folders; the folder structure is kept, under the folder being viewed. */
+export function CourseFileDrop({ courseId, into = "" }: { courseId: string; into?: string }) {
+  const up = useUploader((f) => A.beginCourseFile(courseId, f), (f, path, dir) => A.finishCourseFile(courseId, f, path, [into, dir].filter(Boolean).join("/")));
+  return <DropZone uploader={up} folders title={into ? `Drop files or folders into ${into.split("/").pop()}` : "Drop slides, notes or whole folders"}
+    hint="Folders keep their structure. Students can open everything right away. Up to 50 MB a file." />;
+}
+
+/** Student: their own notes in this course, only they can see them. */
+export function NoteDrop({ courseId }: { courseId: string }) {
+  const up = useUploader((f) => A.beginNote(courseId, f), (f, path) => A.finishNote(courseId, f, path));
+  return <DropZone uploader={up} title="Drop your notes" hint="Only you can see these. They’re in your course download at the end. Up to 50 MB a file." />;
 }
 
 // ---------------- enrollment requests ----------------

@@ -1,17 +1,17 @@
 import { zoomConfigured } from "@/lib/zoom";
 import { Hd } from "@/components/PageHeader";
-import { getSettings, getViewer } from "@/lib/queries";
+import { getSettings, getViewer, myCourses } from "@/lib/queries";
 import { isMock } from "@/lib/data";
 import * as A from "@/lib/actions";
 import { SelectSave, Switch, ThemeSeg } from "@/components/client";
 import { Av, I, List, Row } from "@/components/ui";
 import { DeleteAccount, SignOutButton } from "@/components/views/SignOutRow";
-import { cap, tzLabel } from "@/lib/format";
+import { cap, fmtRange, tzLabel } from "@/lib/format";
 
 export default async function Settings() {
   const v = (await getViewer())!;
   const P = v.prefs ?? {};
-  const S = await getSettings();
+  const [S, courses] = await Promise.all([getSettings(), v.role === "student" ? myCourses(v) : []]);
   // Grade emails go out only when the server can send mail; until then the switch is shown but off-limits.
   const emailReady = !isMock() && !!process.env.RESEND_API_KEY && !!process.env.SUPABASE_SERVICE_ROLE_KEY;
   return (
@@ -46,6 +46,20 @@ export default async function Settings() {
             <Row t="Present after this share of class time" chev={false}
               rt={<SelectSave label="Attendance threshold" value={String(S.attendance_min_pct ?? 50)} options={["25", "50", "60", "75", "90"].map((d) => [d, `${d}%`])} action={async (x) => { "use server"; return A.setAttendanceThreshold(Number(x)); }} />} />
             <Row t="Instructor approves grades before students see them" s="Always on" chev={false} />
+          </List>
+        </>
+      )}
+      {courses.length > 0 && (
+        <>
+          <h2>Your files</h2>
+          <List>
+            {courses.map((c) => (
+              <a key={c.id} className="row ic" href={`/api/course-zip?course=${c.id}`} download>
+                <span className="ico o"><I n="arrow_down_circle" /></span>
+                <span className="tx"><span className="t1" style={{ display: "block" }}>{c.name}</span><span className="t2" style={{ display: "block" }}>Course content, your notes and your assignments, as one .zip · {fmtRange(c.starts_on, c.ends_on)}</span></span>
+                <span className="rt"><i className="f7-icons chev">arrow_down_to_line</i></span>
+              </a>
+            ))}
           </List>
         </>
       )}

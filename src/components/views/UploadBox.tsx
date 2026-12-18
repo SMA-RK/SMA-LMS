@@ -104,3 +104,33 @@ export function DeleteSubmission({ assignmentId }: { assignmentId: string }) {
     </>
   );
 }
+
+/** A GitHub assignment: paste the repository link. Students keep pushing to it after handing it in. */
+export function LinkBox({ assignmentId, current, late, onCancel }: { assignmentId: string; current?: string | null; late: boolean; onCancel?: string }) {
+  const [url, setUrl] = useState(current ?? "");
+  const [err, setErr] = useState("");
+  const router = useRouter();
+  const { act, pending } = useAct();
+  const submit = async () => {
+    setErr("");
+    const f = new FormData();
+    f.set("url", url);
+    const r = await act(() => A.submitLink(assignmentId, f));
+    if (!r.ok) setErr(r.error);
+    else if (onCancel) router.replace(onCancel, { scroll: false });
+  };
+  return (
+    <div className="card pad form">
+      <label className="fl"><span>Your GitHub repository</span>
+        <input className={`inp${err ? " bad" : ""}`} name="url" type="url" inputMode="url" value={url} placeholder="https://github.com/you/project" onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") submit(); }} />
+        {err && <div className="err">{err}</div>}
+        <small>Make it public, or add your instructor as a collaborator so they can see it. Keep pushing after you hand it in; your grader looks at the repository after the due date.</small>
+      </label>
+      <div className="actions right">
+        {late && <span className="note" style={{ margin: "0 auto 0 0" }}>Past due. This will be marked late.</span>}
+        {onCancel && <button type="button" className="btn t" onClick={() => router.replace(onCancel, { scroll: false })}>Cancel</button>}
+        <button type="button" className="btn p" disabled={pending || !url.trim()} onClick={submit}>{pending ? <span className="spin" /> : current ? "Save link" : late ? "Hand in late" : "Hand in"}</button>
+      </div>
+    </div>
+  );
+}

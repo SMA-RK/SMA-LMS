@@ -24,14 +24,20 @@ export interface Rpcs {
   set_session_status: { args: { id: string; status: "scheduled" | "cancelled" }; result: void };
   set_course_schedule: { args: { course_id: string; days: number[]; time: string; duration_min: number; schedule_text: string }; result: number };
   cancel_sessions: { args: { course_id: string; from: string; to: string | null; cancel: boolean; note?: string | null }; result: number };
-  add_course_file: { args: { course_id: string; kind: "note" | "recording"; title: string; url?: string | null; storage_path?: string | null; size_bytes?: number | null }; result: string };
+  add_course_file: { args: { course_id: string; kind: "note" | "recording"; title: string; url?: string | null; storage_path?: string | null; size_bytes?: number | null; folder?: string }; result: string };
   remove_course_file: { args: { id: string }; result: void };
+  /** Removes a folder and everything under it; returns the stored files to delete. */
+  remove_course_folder: { args: { course_id: string; folder: string }; result: string[] };
+  add_student_note: { args: { course_id: string; title: string; storage_path: string; size_bytes: number }; result: string };
+  /** Returns the stored file to delete. */
+  remove_student_note: { args: { id: string }; result: string };
+  submit_link: { args: { assignment_id: string; url: string }; result: void };
   post_announcement: { args: { course_id: string; title: string; body: string }; result: string };
   delete_announcement: { args: { id: string }; result: void };
   add_course_grader: { args: { course_id: string; email: string }; result: { name: string; invited: boolean } };
   remove_course_grader: { args: { course_id: string; grader_id: string }; result: void };
   upsert_assignment: {
-    args: { id?: string; course_id: string; title: string; instructions: string; due_at: string; allowed_types: string[]; late_policy: "accept" | "block"; graders: string[]; rubric: { label: string; max_points: number }[]; publish: boolean; max_upload_mb?: number | null };
+    args: { id?: string; course_id: string; title: string; instructions: string; due_at: string; allowed_types: string[]; late_policy: "accept" | "block"; graders: string[]; rubric: { label: string; max_points: number }[]; publish: boolean; max_upload_mb?: number | null; submit_via?: "files" | "github" };
     result: string;
   };
   delete_assignment: { args: { id: string }; result: string[] };
@@ -49,7 +55,7 @@ export interface Rpcs {
   revoke_invite: { args: { invite_id: string }; result: void };
   set_role: { args: { user_id: string; role: "student" | "grader" | "instructor" | "admin" }; result: void };
   set_status: { args: { user_id: string; status: "active" | "deactivated" }; result: void };
-  begin_delete_user: { args: { user_id: string }; result: { paths: string[]; name: string } };
+  begin_delete_user: { args: { user_id: string }; result: { paths: string[]; note_paths: string[]; name: string } };
   join_session: { args: { session_id: string }; result: string };
   set_join_window: { args: { min: number }; result: void };
   set_attendance: { args: { session_id: string; student_id: string; status: "present" | "absent" }; result: void };

@@ -156,11 +156,11 @@ button.row:active,a.row:active{background:var(--card-press)}
 .spin{width:16px;height:16px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:sp .7s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
 /* pills, chips */
-.pill{font-variant-numeric:tabular-nums;display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 9px;border-radius:var(--r-pill);font-size:12px;font-weight:500;white-space:nowrap;background:var(--fill2);color:var(--ink2)}
+.pill{font-variant-numeric:tabular-nums;display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 9px;border-radius:var(--r-pill);font-size:12px;font-weight:500;white-space:nowrap;background:var(--well);color:var(--ink2)}
 .pill.o{background:var(--acc-soft);color:var(--acc-ink)}
 .pill.g{background:var(--green-soft);color:var(--green)}
 .pill.r{background:var(--red-soft);color:var(--red)}
-.seg{display:inline-flex;background:var(--fill);border-radius:var(--r-pill);padding:4px;gap:4px;max-width:100%;overflow-x:auto}
+.seg{display:inline-flex;background:var(--well);border-radius:var(--r-pill);padding:4px;gap:4px;max-width:100%;overflow-x:auto}
 .seg button{padding:6px 16px;border-radius:var(--r-pill);font-size:13px;font-weight:500;white-space:nowrap;color:var(--ink);min-height:30px;transition:background .15s}
 .seg button[aria-pressed=true]{background:var(--raised);box-shadow:var(--lift-sm);color:var(--ink)}
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:0 0 24px;overflow-x:auto}
@@ -206,7 +206,7 @@ select.inp{background:var(--inp-bg) url("data:image/svg+xml,%3Csvg xmlns='http:/
 .drop b{color:var(--ink);font-weight:600}
 .file{display:flex;align-items:center;gap:12px;padding:12px 16px;position:relative}
 .file+.file::before{content:"";position:absolute;top:0;left:60px;right:0;border-top:1px solid var(--line2)}
-.ext{width:32px;height:38px;border-radius:var(--r-s);background:var(--fill2);display:grid;place-items:end center;padding-bottom:5px;font-size:9px;font-weight:700;color:var(--ink2);text-transform:uppercase;flex:none;letter-spacing:.02em}
+.ext{width:32px;height:38px;border-radius:var(--r-s);background:var(--well);display:grid;place-items:end center;padding-bottom:5px;font-size:9px;font-weight:700;color:var(--ink2);text-transform:uppercase;flex:none;letter-spacing:.02em}
 .ext.ok{background:var(--acc-soft);color:var(--acc-ink)}
 .ext.no{background:var(--error-soft);color:var(--error)}
 .bar{height:8px;border-radius:var(--r-pill);background:var(--fill);overflow:hidden}
@@ -275,7 +275,7 @@ td.num{font-weight:500}
 .toast span{flex:1}
 .toast button{color:var(--inverse-acc);font-weight:600;padding:6px 8px;border-radius:var(--r-s)}
 .banner{display:flex;gap:10px;align-items:flex-start;padding:12px 16px;border-radius:var(--r-m);background:var(--acc-soft);color:var(--acc-ink);font-size:14px;margin-bottom:20px}
-.banner.n{background:var(--fill2);color:var(--ink2)}
+.banner.n{background:var(--well);color:var(--ink2)}
 .banner .f7-icons{font-size:18px;margin-top:1px;flex:none}
 .form>.banner{margin-bottom:0}
 .note{font-size:13px;color:var(--ink2);margin:8px 4px 0}
@@ -405,7 +405,7 @@ a.fig .l .f7-icons{font-size:15px;color:var(--ink3)}
 /* A row whose control is too wide for a phone puts it on its own line, full width */
 @media(max-width:520px){.row.stack{flex-wrap:wrap;row-gap:10px}.row.stack .rt{width:100%}.row.stack .seg{display:flex;width:100%}.row.stack .seg>*{flex:1;justify-content:center}}
 /* Read-only time zone in Settings: icon, zone name, and why it can't be picked */
-.tz-read{display:grid;grid-template-columns:20px 1fr;column-gap:12px;align-items:center;padding:12px 16px;border-radius:var(--r-m);background:var(--fill)}
+.tz-read{display:grid;grid-template-columns:20px 1fr;column-gap:12px;align-items:center;padding:12px 16px;border-radius:var(--r-m);background:var(--well)}
 .tz-read .f7-icons{font-size:18px;line-height:24px;text-align:center;color:var(--ink2)}
 .tz-read b{font-weight:500;line-height:24px;color:var(--ink)}
 .tz-read small{grid-column:2;font-size:13px;line-height:20px;color:var(--ink2)}

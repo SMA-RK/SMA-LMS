@@ -41,7 +41,9 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
   const ctx = { v, cv, sp };
   const badges = (await courseBadges(v, [c.id])).get(c.id)!;
   const count = (k: string) => (k in badges ? badges[k as keyof typeof badges] : 0);
-  const seenable = !teaches && ["assignments", "files", "announcements", "grades", "sessions"].includes(tab);
+  // Only when this tab shows a "new" count: marking it seen refreshes every count on the page and the sidebar.
+  // With nothing new there is nothing to mark, and a refresh on every click made tab switches feel slow.
+  const seenable = !teaches && ["assignments", "files", "announcements", "grades", "sessions"].includes(tab) && count(tab) > 0;
   const body = {
     home: () => <T.Home {...ctx} />,
     assignments: () => <T.Assignments {...ctx} />,

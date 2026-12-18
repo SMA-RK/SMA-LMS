@@ -10,7 +10,13 @@
      page, links, progress, "due soon". Red is kept for problems and deletes.
    Depth: anything you can click is raised (--lift). Containers are flat and
    separated from the page by their fill alone.
-   Light is the default (layout.tsx). Dark applies with <html data-theme="dark">.
+   Elevation: both themes use the same four steps, each a little lighter than
+   the one it sits on, so nesting reads the same way in light and dark:
+     --bg (the page) < --card (cards, lists, sheets) < --well (an inset inside
+     a card: inputs, read-only rows, the segmented track, pills). --raised is
+     the selected segment. Dark keeps its original values; light mirrors them.
+   The theme follows the device unless the person picks one in Settings
+   (layout.tsx). Dark applies with <html data-theme="dark">.
    To rebrand, change --accent and --accent-dark.
    ===================================================================== */
 
@@ -25,16 +31,19 @@
 
   /* ---- Light palette ------------------------------------------------ */
   color-scheme: light;
-  --bg: #eef0f1;              /* the page: soft cool grey */
-  --card: #ffffff;            /* surfaces sit on it as paper */
-  --card-hover: #f8f9f9;
-  --card-press: #f1f3f4;
+  /* Even steps of about 2 L* each, with the same cool tint fading toward white,
+     the way dark keeps one tint and lets each layer glow a little more. */
+  --bg: #edeff1;              /* step 0, the page (L* 94.4) */
+  --card: #f3f5f6;            /* step 1, cards (L* 96.4) */
+  --card-hover: #f6f7f8;      /* hover lifts toward the next step, press sinks */
+  --card-press: #eceff1;
+  --well: #f8f9fa;            /* step 2, an inset inside a card (L* 97.9) */
   --ink: #0f1112;             /* headings, values, the main action */
   --ink-body: #2b3034;
-  --ink2: #5b6368;            /* secondary text: 6.1:1 on white, 5.4:1 on the page */
+  --ink2: #5b6368;            /* secondary text: 5.6:1 on a card, 5.3:1 on the page */
   --ink3: #8b9297;            /* icons, chevrons, the muted half of a greeting */
-  --line: #e2e5e7;
-  --line2: #edeff0;
+  --line: #dde1e4;
+  --line2: #e6e9eb;
   --line-strong: rgba(15, 17, 18, .16);
   --fill: rgba(15, 17, 18, .06);
   --fill2: rgba(15, 17, 18, .04);
@@ -47,19 +56,19 @@
 
   /* "Done" uses the accent; warnings and problems use red, always with an icon or words. */
   --green: var(--accent);
-  --red: #b42a35;             /* 5.9:1 on white */
+  --red: #b42a35;             /* 5.6:1 on a card */
   --on-red: #ffffff;
   --blue: var(--accent);
   --switch-on: var(--ink);
   --error: #b4232f;
   --knob: #ffffff;
-  --raised: var(--card);      /* selected segment */
-  --inp-bg: #f3f5f6;
+  --raised: #ffffff;          /* step 3, the selected segment (L* 100) */
+  --inp-bg: var(--well);
 
   /* Depth: one light from above. Shadows are static; never animate them. */
-  --lift-a: rgba(15, 17, 18, .06);
-  --lift-b: rgba(15, 17, 18, .1);
-  --edge: rgba(15, 17, 18, .08);   /* hairline that keeps raised controls crisp */
+  --lift-a: rgba(15, 17, 18, .05);
+  --lift-b: rgba(15, 17, 18, .08);
+  --edge: rgba(15, 17, 18, .07);   /* hairline that keeps raised controls crisp */
 
   /* Inverse surfaces: toasts, the demo bar, the sign-in brand panel */
   --inverse-bg: #0f1112;
@@ -71,8 +80,8 @@
   --inverse-edge: transparent;
   --inverse-acc: #a9c6c9;
 
-  /* The sign-in brand panel: a tone off the page, in the same theme as the form beside it */
-  --brand-bg: #e3e6e8;
+  /* The sign-in brand panel: a step above the form beside it, as in dark */
+  --brand-bg: var(--well);
   --brand-ink: #0f1112;
   --brand-ink2: rgba(15, 17, 18, .62);
   --brand-ink3: rgba(15, 17, 18, .45);
@@ -120,6 +129,7 @@
   --card: #151718;            /* surfaces lift by fill, like tiles on a dark wall */
   --card-hover: #1a1d1e;
   --card-press: #121415;
+  --well: #27292a;            /* step 2: the old 8% lift over a card, kept exactly */
   --ink: #f2f4f4;
   --ink-body: #d3d8d9;
   --ink2: #a2a9ac;            /* 7.6:1 on the surface */
@@ -143,7 +153,7 @@
   --switch-on: var(--ink);
   --error: #ff7b7b;
   --knob: #c9cfd1;
-  --raised: #24272a;
+  --raised: #24272a;          /* the selected segment */
   --inp-bg: #1c1f21;
 
   --lift-a: rgba(0, 0, 0, .5);

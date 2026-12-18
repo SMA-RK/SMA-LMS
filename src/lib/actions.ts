@@ -269,12 +269,65 @@ export async function beginCourseFile(courseId: string, file: UploadIntent): Pro
     return { data: { path, url: await signedUploadUrl("course-files", path) } };
   });
 }
-export async function finishCourseFile(courseId: string, file: UploadIntent, path: string) {
+/** "Week 1//Slides/" → "Week 1/Slides". Refuses names that climb out of the course (".."). */
+function cleanFolder(folder: string) {
+  const parts = folder.split(/[\\/]+/).map((p) => p.trim()).filter(Boolean);
+  if (parts.some((p) => p === "." || p === "..") || parts.join("/").length > 300) fail("That folder name can’t be used.");
+  return parts.join("/");
+}
+export async function finishCourseFile(courseId: string, file: UploadIntent, path: string, folder = "") {
   return run(async () => {
     const bytes = await readObject("course-files", path);
     if (!bytes || bytes.length !== file.size) fail(`${file.name} didn’t upload. Try again.`);
-    await (await getDb()).rpc("add_course_file", { course_id: courseId, kind: "note", title: file.name, storage_path: path, size_bytes: file.size });
+    const dir = cleanFolder(folder);
+    await (await getDb()).rpc("add_course_file", { course_id: courseId, kind: "note", title: file.name, storage_path: path, size_bytes: file.size, ...(dir ? { folder: dir } : {}) });
     return `${file.name} uploaded. Students can open it now.`;
+  });
+}
+/** Removes a folder of course content and everything in it. */
+export async function removeCourseFolder(courseId: string, folder: string) {
+  return run(async () => {
+    const paths = await (await getDb()).rpc("remove_course_folder", { course_id: courseId, folder });
+    for (let i = 0; i < paths.length; i += 500) await removeObjects("course-files", paths.slice(i, i + 500));
+    return `Removed ${folder.split("/").pop()} and everything in it`;
+  });
+}
+
+// ---------------- a student's own notes ----------------
+export async function beginNote(courseId: string, file: UploadIntent): Promise<Result> {
+  return run(async () => {
+    const me = await getViewer();
+    if (!me) fail("Sign in first.");
+    if (file.size > 50 * 1_048_576) fail(`${file.name} is over 50 MB.`);
+    if (!file.size) fail(`${file.name} is empty.`);
+    const safe = file.name.replace(/[^\w.\-]+/g, "_").slice(-120);
+    const path = `${me!.id}/${courseId}/${randomBytes(8).toString("hex")}-${safe}`;
+    return { data: { path, url: await signedUploadUrl("notes", path) } };
+  });
+}
+export async function finishNote(courseId: string, file: UploadIntent, path: string) {
+  return run(async () => {
+    const bytes = await readObject("notes", path);
+    if (!bytes || bytes.length !== file.size) fail(`${file.name} didn’t upload. Try again.`);
+    const check = checkFile(file.name, bytes!, file.size);
+    if (!check.ok && /Programs/.test(check.note ?? "")) { await removeObjects("notes", [path]); fail(`${file.name}: programs can’t be uploaded`); }
+    await (await getDb()).rpc("add_student_note", { course_id: courseId, title: file.name, storage_path: path, size_bytes: file.size });
+    return `${file.name} saved to your notes`;
+  });
+}
+export async function removeNote(id: string) {
+  return run(async () => {
+    const path = await (await getDb()).rpc("remove_student_note", { id });
+    await removeObjects("notes", [path]);
+    return "Note deleted";
+  });
+}
+
+/** A GitHub assignment: hand in (or change) the repository link. */
+export async function submitLink(assignmentId: string, f: FormData) {
+  return run(async () => {
+    await (await getDb()).rpc("submit_link", { assignment_id: assignmentId, url: str(f, "url") });
+    return "Link handed in. Keep pushing to it; your grader looks at it after the due date.";
   });
 }
 export async function addRecordingLink(courseId: string, f: FormData) {
@@ -334,7 +387,7 @@ export async function removeCourseGrader(courseId: string, graderId: string) {
 }
 export async function saveAssignment(input: {
   id?: string; courseId: string; title: string; instructions: string; dueDate: string; dueTime: string; lateBlock: boolean;
-  types: string[]; graders: string[]; rubric: { label: string; max_points: number }[]; maxMb?: number | null;
+  types: string[]; graders: string[]; rubric: { label: string; max_points: number }[]; maxMb?: number | null; submitVia?: "files" | "github";
 }): Promise<Result> {
   return run(async () => {
     if (!input.title.trim()) fail("Give it a title", "title");
@@ -346,6 +399,7 @@ export async function saveAssignment(input: {
       allowed_types: input.types.includes("any") ? [] : input.types, late_policy: input.lateBlock ? "block" : "accept", graders: input.graders, rubric: input.rubric, publish: true,
       // Only sent when set, so saving still works on a database without migration 0011.
       ...(input.maxMb ? { max_upload_mb: input.maxMb } : {}),
+      ...(input.submitVia === "github" ? { submit_via: "github" as const } : input.id ? { submit_via: "files" as const } : {}),
     });
     return { message: input.id ? "Assignment updated" : "Published. Students have been emailed.", data: id };
   });
@@ -506,15 +560,17 @@ export async function deleteAccount(userId?: string): Promise<Result> {
   const id = userId ?? me.id;
   const r = await run(async () => {
     const db = await getDb();
-    const { paths, name } = await db.rpc("begin_delete_user", { user_id: id });
+    const { paths, note_paths: notes = [], name } = await db.rpc("begin_delete_user", { user_id: id });
     if (isMock()) {
       const { mockDeleteUser } = await import("./data/mock");
       await removeObjects("submissions", paths);
+      await removeObjects("notes", notes);
       mockDeleteUser(id);
     } else {
       const { createAdminClient } = await import("./supabase/admin");
       const admin = createAdminClient();
       for (let i = 0; i < paths.length; i += 500) await admin.storage.from("submissions").remove(paths.slice(i, i + 500));
+      for (let i = 0; i < notes.length; i += 500) await admin.storage.from("notes").remove(notes.slice(i, i + 500));
       const { error } = await admin.auth.admin.deleteUser(id);
       if (error) fail(`Couldn’t delete the sign-in: ${error.message}`);
     }

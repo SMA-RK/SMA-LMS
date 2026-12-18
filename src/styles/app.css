@@ -27,6 +27,13 @@ a.row,a.ni,.tabs a,.seg a,.tabbar a,.chip{color:inherit}
 @keyframes pl{to{opacity:.45}}
 @media(prefers-reduced-motion:reduce){.pageload i{animation:none}}
 .tabs a:has(.lb[data-on]){color:var(--ink);border-bottom-color:var(--ink3)}
+.btn.dis{opacity:.5;pointer-events:none}
+.drop .btn .f7-icons{font-size:15px;display:inline;margin:0;color:inherit}
+/* course content folders: a breadcrumb above the list */
+.crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:0 0 12px;font-size:14px;color:var(--ink2)}
+.crumbs a{color:var(--ink2)}
+.crumbs b{color:var(--ink);font-weight:500}
+.crumbs .f7-icons{font-size:12px;color:var(--ink3)}
 /* course tabs: the header and tabs stay, the section below turns into the placeholder until the new one is ready */
 .lb{display:none}
 .tabload{display:none}

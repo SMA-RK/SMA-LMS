@@ -127,6 +127,19 @@ export interface CourseFile {
   size_bytes: number | null;
   uploaded_by: string;
   created_at: string;
+  /** Relative folder inside the course content ("Week 1/Slides"); "" for the top level. */
+  folder: string;
+}
+
+/** A file a student keeps for themselves in a course. Only they can read it. */
+export interface StudentNote {
+  id: string;
+  course_id: string;
+  student_id: string;
+  title: string;
+  storage_path: string;
+  size_bytes: number;
+  created_at: string;
 }
 
 export interface Announcement {
@@ -148,6 +161,8 @@ export interface Assignment {
   points: number;
   allowed_types: string[]; // empty means any
   max_upload_mb?: number | null; // null: the portal default (app_settings)
+  /** files: students upload files. github: they hand in a repository link. */
+  submit_via: "files" | "github";
   late_policy: LatePolicy;
   published_at: string | null;
   created_at: string;
@@ -174,6 +189,8 @@ export interface Submission {
   submitted_at: string | null;
   is_late: boolean;
   status: SubmissionStatus;
+  /** GitHub assignments: the repository link. */
+  repo_url?: string | null;
 }
 
 export interface SubmissionFile {
@@ -264,6 +281,7 @@ export interface Tables {
   enrollments: Enrollment;
   sessions: Session;
   course_files: CourseFile;
+  student_notes: StudentNote;
   announcements: Announcement;
   assignments: Assignment;
   rubric_criteria: RubricCriterion;

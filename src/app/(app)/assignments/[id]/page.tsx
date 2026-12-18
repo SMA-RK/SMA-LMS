@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { Hd } from "@/components/PageHeader";
 import { getSettings, getViewer, studentAssignment } from "@/lib/queries";
 import { BtnLink, Empty, I, List, Row, FileRow } from "@/components/ui";
-import { UploadBox, DeleteSubmission } from "@/components/views/UploadBox";
+import { UploadBox, DeleteSubmission, LinkBox } from "@/components/views/UploadBox";
 import { fmtDue, fmtSize, fmtWhen } from "@/lib/format";
 
 export default async function AssignmentPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ replace?: string }> }) {
@@ -17,13 +17,27 @@ export default async function AssignmentPage({ params, searchParams }: { params:
   const past = Date.parse(a.due_at) < Date.now();
   const blocked = past && a.late_policy === "block";
   const closed = c.status === "closed";
+  const gh = a.submit_via === "github";
   const types = a.allowed_types.length ? a.allowed_types.map((t) => "." + t).join(", ") : "Any file type";
   // Replacing is only offered before the due date; the database refuses it after (migration 0011).
   const edit = !s || (sp.replace === "1" && !past);
   const max = a.max_upload_mb ?? (await getSettings()).max_upload_mb;
   const back = `/courses/${c.id}/assignments`;
 
-  const fileList = (
+  const fileList = gh ? (
+    s?.repo_url ? (
+      <>
+        <h2>Your repository</h2>
+        <List>
+          <a className="row ic" href={s.repo_url} target="_blank" rel="noopener">
+            <span className="ico o"><I n="chevron_left_slash_chevron_right" /></span>
+            <span className="tx"><span className="t1" style={{ display: "block" }}>{s.repo_url.replace("https://github.com/", "")}</span><span className="t2" style={{ display: "block" }}>On GitHub</span></span>
+            <span className="rt"><i className="f7-icons chev">arrow_up_right</i></span>
+          </a>
+        </List>
+      </>
+    ) : null
+  ) : (
     <>
       <h2>Your files</h2>
       <List>
@@ -60,12 +74,14 @@ export default async function AssignmentPage({ params, searchParams }: { params:
             <div className="eyebrow" style={{ color: "var(--green)", display: "flex", gap: 6, alignItems: "center" }}>
               <I n="checkmark_circle" /> Submitted {fmtWhen(s.submitted_at!, tz)}{s.is_late ? " · late" : ""}
             </div>
-            <div style={{ color: "var(--ink2)" }}>{past ? "Your grader will look at it soon. The due date has passed, so it can’t be changed." : `Your grader will look at it soon. You can replace or delete it until ${fmtDue(a.due_at, tz)}.`}</div>
+            <div style={{ color: "var(--ink2)" }}>{gh
+              ? (past ? "Your grader looks at the repository now. The due date has passed, so the link can’t be changed." : `Keep pushing to it. You can change or remove the link until ${fmtDue(a.due_at, tz)}.`)
+              : past ? "Your grader will look at it soon. The due date has passed, so it can’t be changed." : `Your grader will look at it soon. You can replace or delete it until ${fmtDue(a.due_at, tz)}.`}</div>
           </div>
           {!past && !closed && (
             <div className="actions">
               <DeleteSubmission assignmentId={a.id} />
-              <BtnLink href={`/assignments/${a.id}?replace=1`} cls="s">Replace files</BtnLink>
+              <BtnLink href={`/assignments/${a.id}?replace=1`} cls="s">{gh ? "Change link" : "Replace files"}</BtnLink>
             </div>
           )}
         </div>
@@ -77,7 +93,8 @@ export default async function AssignmentPage({ params, searchParams }: { params:
   } else if (blocked) {
     body = <Empty ic="clock" t="Submissions are closed" s="Late work isn’t accepted" />;
   } else {
-    body = <UploadBox assignmentId={a.id} types={a.allowed_types} maxMb={max} late={past} replacing={!!s} onCancel={s ? `/assignments/${a.id}` : undefined} />;
+    body = gh ? <LinkBox assignmentId={a.id} current={s?.repo_url} late={past} onCancel={s ? `/assignments/${a.id}` : undefined} />
+      : <UploadBox assignmentId={a.id} types={a.allowed_types} maxMb={max} late={past} replacing={!!s} onCancel={s ? `/assignments/${a.id}` : undefined} />;
   }
 
   return (
@@ -85,7 +102,7 @@ export default async function AssignmentPage({ params, searchParams }: { params:
       <Hd back={{ href: back, label: c.name }} t={a.title} s={`Due ${fmtDue(a.due_at, tz)} · ${a.points} points`} eye={c.name} />
       <div className="card pad" style={{ marginBottom: 24 }}>
         <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{a.instructions || "See the session notes."}</p>
-        <p className="note" style={{ margin: "10px 0 0" }}>Accepted files: {types}{a.late_policy === "block" ? " · Late work isn’t accepted" : ""}</p>
+        <p className="note" style={{ margin: "10px 0 0" }}>{gh ? "Hand in a GitHub repository link" : `Accepted files: ${types}`}{a.late_policy === "block" ? " · Late work isn’t accepted" : ""}</p>
       </div>
       {body}
     </div>

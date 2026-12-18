@@ -19,6 +19,9 @@ export function store(): Store {
   g.__smelearnMock.section_seen ??= []; // stores made before this table existed
   g.__smelearnMock.attendance ??= [];
   g.__smelearnMock.course_zoom ??= [];
+  g.__smelearnMock.student_notes ??= [];
+  for (const f of g.__smelearnMock.course_files) f.folder ??= "";
+  for (const a of g.__smelearnMock.assignments) a.submit_via ??= "files";
   return g.__smelearnMock;
 }
 function fresh(): Store {
@@ -94,6 +97,7 @@ const POLICY: { [K in TableName]: (c: Ctx, row: Tables[K]) => boolean } = {
   enrollments: (c, x) => c.active && (x.student_id === c.uid || c.teaches(x.course_id)),
   sessions: (c, x) => c.canSeeCourseContent(x.course_id),
   course_files: (c, x) => c.canSeeCourseContent(x.course_id),
+  student_notes: (c, x) => c.active && x.student_id === c.uid,
   announcements: (c, x) => c.canSeeCourseContent(x.course_id),
   assignments: (c, x) => c.teaches(x.course_id) || c.gradesIn(x.course_id) || (c.enrolled(x.course_id) && !!x.published_at),
   rubric_criteria: (c, x) => { const a = c.assignmentOf(x.assignment_id); return !!a && POLICY.assignments(c, a); },
@@ -307,9 +311,55 @@ const RPC: { [N in RpcName]: (c: Ctx, a: Rpcs[N]["args"]) => Rpcs[N]["result"] }
   add_course_file(c, a) {
     need(c.teaches(a.course_id));
     if (a.kind === "recording") need(a.url && /^https:\/\//.test(a.url), "Paste a Google Drive or YouTube link");
+    const folder = (a.folder ?? "").replace(/^\/+|\/+$/g, "");
+    need(folder.length <= 300 && !/(^|\/)\.{1,2}(\/|$)/.test(folder) && !/(\/\/|\\)/.test(folder), "That folder name can’t be used.");
     const id = randomUUID();
-    c.S.course_files.unshift({ id, course_id: a.course_id, kind: a.kind, title: a.title, url: a.url ?? null, storage_path: a.storage_path ?? null, size_bytes: a.size_bytes ?? null, uploaded_by: c.uid!, created_at: now() });
+    c.S.course_files.unshift({ id, course_id: a.course_id, kind: a.kind, title: a.title, url: a.url ?? null, storage_path: a.storage_path ?? null, size_bytes: a.size_bytes ?? null, uploaded_by: c.uid!, created_at: now(), folder });
     return id;
+  },
+  /** Mirrors public.remove_course_folder (0012). */
+  remove_course_folder(c, a) {
+    need(c.teaches(a.course_id));
+    need(a.folder, "Pick a folder.");
+    const inIt = (f: { course_id: string; folder: string }) => f.course_id === a.course_id && (f.folder === a.folder || f.folder.startsWith(a.folder + "/"));
+    const paths = c.S.course_files.filter(inIt).flatMap((f) => (f.storage_path ? [f.storage_path] : []));
+    c.S.course_files = c.S.course_files.filter((f) => !inIt(f));
+    return paths;
+  },
+  /** Mirrors public.add_student_note (0012): the student's own file in a course they're in. */
+  add_student_note(c, a) {
+    need(c.enrolled(a.course_id), "You’re not enrolled in this course.");
+    need(c.courseOf(a.course_id)!.status !== "closed", "This course is closed.");
+    need(a.storage_path.startsWith(`${c.uid}/${a.course_id}/`));
+    need(a.title.trim() && a.size_bytes > 0, "That file is empty.");
+    need(a.size_bytes <= 50 * 1_048_576, `${a.title} is over 50 MB`);
+    need(!BLOCKED_EXT.has((a.title.split(".").pop() || "").toLowerCase()), `${a.title}: programs can’t be uploaded`);
+    const id = randomUUID();
+    c.S.student_notes.unshift({ id, course_id: a.course_id, student_id: c.uid!, title: a.title.trim(), storage_path: a.storage_path, size_bytes: a.size_bytes, created_at: now() });
+    return id;
+  },
+  remove_student_note(c, a) {
+    need(c.active);
+    const n = c.S.student_notes.find((x) => x.id === a.id && x.student_id === c.uid);
+    need(n, "That note is already gone.");
+    c.S.student_notes = c.S.student_notes.filter((x) => x !== n);
+    return n!.storage_path;
+  },
+  /** Mirrors public.submit_link (0012): a GitHub repository link instead of files. */
+  submit_link(c, a) {
+    const x = c.assignmentOf(a.assignment_id);
+    need(x && x.published_at && c.enrolled(x.course_id), "You’re not enrolled in this course.");
+    need(x!.submit_via === "github", "This assignment takes files, not a link.");
+    need(c.courseOf(x!.course_id)!.status !== "closed", "This course is closed.");
+    const late = Date.now() > Date.parse(x!.due_at);
+    need(!(late && x!.late_policy === "block"), "Submissions are closed for this assignment.");
+    let sub = c.S.submissions.find((s) => s.assignment_id === x!.id && s.student_id === c.uid);
+    need(!(late && sub && sub.current_version > 0), "The due date has passed, so your link can’t be changed.");
+    const url = a.url.trim().replace(/\/+$/, "").replace(/\.git$/, "");
+    if (!/^https:\/\/github\.com\/[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(url)) throw new DbError("Paste your repository’s link, like https://github.com/you/project", "url");
+    if (!sub) { sub = { id: randomUUID(), assignment_id: x!.id, student_id: c.uid!, current_version: 0, submitted_at: null, is_late: false, status: "checking" }; c.S.submissions.push(sub); }
+    Object.assign(sub, { current_version: Math.max(sub.current_version, 1), submitted_at: now(), is_late: late, status: "submitted", repo_url: url });
+    c.S.grades = c.S.grades.filter((g) => !(g.submission_id === sub!.id && g.status === "draft"));
   },
   remove_course_file(c, a) {
     const i = c.S.course_files.findIndex((x) => x.id === a.id);
@@ -353,6 +403,7 @@ const RPC: { [N in RpcName]: (c: Ctx, a: Rpcs[N]["args"]) => Rpcs[N]["result"] }
     need(a.title.trim(), "Give it a title");
     need(!isNaN(Date.parse(a.due_at)), "Pick a due date");
     need(a.max_upload_mb == null || [10, 20, 50].includes(a.max_upload_mb), "Pick 10, 20 or 50 MB");
+    const via = a.submit_via ?? "files";
     need(a.rubric.length && a.rubric.every((r) => r.label.trim() && r.max_points > 0), "Each rubric line needs a name and points");
     const allowed = new Set(c.S.course_graders.filter((x) => x.course_id === a.course_id).map((x) => x.grader_id));
     need(a.graders.every((gid) => allowed.has(gid) && isStaffGrader(c.S.profiles.find((p) => p.id === gid))), "Pick graders who are on this course.");
@@ -362,15 +413,16 @@ const RPC: { [N in RpcName]: (c: Ctx, a: Rpcs[N]["args"]) => Rpcs[N]["result"] }
       const x = c.assignmentOf(id);
       need(x && x.course_id === a.course_id);
       need(c.courseOf(a.course_id)!.status !== "closed", "This course is closed.");
+      need(via === x!.submit_via || !c.S.submissions.some((s) => s.assignment_id === id && s.current_version > 0), "Students have already handed it in, so how they hand it in can’t change.");
       const key = (rs: { label: string; max_points: number }[]) => JSON.stringify(rs.map((r) => [r.label.trim(), Number(r.max_points)]));
       same = key(a.rubric) === key(c.S.rubric_criteria.filter((r) => r.assignment_id === id).sort((p, q) => p.position - q.position));
       need(same || !c.S.submissions.some((s) => s.assignment_id === id && c.S.grades.some((g) => g.submission_id === s.id)), "The rubric can’t change once work has been graded.");
-      Object.assign(x!, { title: a.title.trim(), instructions: a.instructions, due_at: a.due_at, points, allowed_types: a.allowed_types, late_policy: a.late_policy, max_upload_mb: a.max_upload_mb ?? null, published_at: x!.published_at ?? (a.publish ? now() : null) });
+      Object.assign(x!, { title: a.title.trim(), instructions: a.instructions, due_at: a.due_at, points, allowed_types: a.allowed_types, late_policy: a.late_policy, max_upload_mb: a.max_upload_mb ?? null, submit_via: via, published_at: x!.published_at ?? (a.publish ? now() : null) });
       dueChanged(c, id, a.due_at);
       if (!same) c.S.rubric_criteria = c.S.rubric_criteria.filter((r) => r.assignment_id !== id);
     } else {
       id = randomUUID();
-      c.S.assignments.push({ id, course_id: a.course_id, title: a.title.trim(), instructions: a.instructions, due_at: a.due_at, points, allowed_types: a.allowed_types, late_policy: a.late_policy, max_upload_mb: a.max_upload_mb ?? null, published_at: a.publish ? now() : null, created_at: now() });
+      c.S.assignments.push({ id, course_id: a.course_id, title: a.title.trim(), instructions: a.instructions, due_at: a.due_at, points, allowed_types: a.allowed_types, late_policy: a.late_policy, max_upload_mb: a.max_upload_mb ?? null, submit_via: via, published_at: a.publish ? now() : null, created_at: now() });
     }
     if (!same) a.rubric.forEach((r, i) => c.S.rubric_criteria.push({ id: `${id}-r${i + 1}`, assignment_id: id!, label: r.label.trim(), max_points: r.max_points, position: i }));
     c.S.assignment_graders = c.S.assignment_graders.filter((x) => x.assignment_id !== id);
@@ -409,6 +461,7 @@ const RPC: { [N in RpcName]: (c: Ctx, a: Rpcs[N]["args"]) => Rpcs[N]["result"] }
   begin_submission(c, a) {
     const x = c.assignmentOf(a.assignment_id);
     need(x && x.published_at && c.enrolled(x.course_id), "You’re not enrolled in this course.");
+    need(x!.submit_via === "files", "This assignment takes a GitHub link, not files.");
     need(c.courseOf(x!.course_id)!.status !== "closed", "This course is closed.");
     const late = Date.now() > Date.parse(x!.due_at);
     need(!(late && x!.late_policy === "block"), "Submissions are closed for this assignment.");
@@ -600,7 +653,7 @@ const RPC: { [N in RpcName]: (c: Ctx, a: Rpcs[N]["args"]) => Rpcs[N]["result"] }
     const paths = c.S.submission_files.filter((f) => subs.has(f.submission_id)).map((f) => f.storage_path);
     c.S.staff_invites = c.S.staff_invites.filter((i) => i.email.toLowerCase() !== email);
     audit(c, "roles", "users.delete", self ? `${p!.full_name} deleted their account` : `${nameOf(c, c.uid)} deleted ${p!.full_name}’s account`, p!.role[0].toUpperCase() + p!.role.slice(1));
-    return { paths, name: p!.full_name };
+    return { paths, note_paths: c.S.student_notes.filter((n) => n.student_id === p!.id).map((n) => n.storage_path), name: p!.full_name };
   },
   join_session(c, a) {
     const s = c.S.sessions.find((x) => x.id === a.session_id);
@@ -728,6 +781,7 @@ export function mockDeleteUser(id: string) {
   S.contacts = S.contacts.filter((c) => c.user_id !== id);
   S.section_seen = S.section_seen.filter((x) => x.user_id !== id);
   S.attendance = S.attendance.filter((x) => x.student_id !== id);
+  S.student_notes = S.student_notes.filter((x) => x.student_id !== id);
   S.profiles = S.profiles.filter((p) => p.id !== id);
 }
 

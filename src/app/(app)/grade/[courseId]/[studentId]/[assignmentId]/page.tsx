@@ -81,7 +81,14 @@ export default async function GradePage({ params }: { params: Promise<{ courseId
         : g?.status === "draft" ? <Banner>Draft from {d.gradedBy}. Approve it to release it to {stu}, or change the scores first.</Banner>
         : approved ? <Banner icon="checkmark_seal">Released to {stu}. Changing it sends them the new grade.</Banner> : null}
       <div className="gv">
-        {tabs.length ? <PreviewTabs tabs={tabs} /> : <Empty ic="doc" t="No files" />}
+        {s.repo_url ? (
+          <div className="card pad">
+            <div className="eyebrow" style={{ display: "flex", gap: 6, alignItems: "center" }}><I n="chevron_left_slash_chevron_right" /> Handed in on GitHub</div>
+            <p style={{ margin: "8px 0 4px", font: "500 17px/1.4 var(--font)", wordBreak: "break-all" }}>{s.repo_url.replace("https://github.com/", "")}</p>
+            <p className="note" style={{ margin: "0 0 14px" }}>{stu} keeps pushing to this repository. Look at its history up to the due date.</p>
+            <a className="btn s" href={s.repo_url} target="_blank" rel="noopener"><I n="arrow_up_right" />Open on GitHub</a>
+          </div>
+        ) : tabs.length ? <PreviewTabs tabs={tabs} /> : <Empty ic="doc" t="No files" />}
         {held || (!d.teaches && approved) ? (
           <div className="card pad"><p style={{ margin: 0, display: "flex", alignItems: "center", gap: 8 }}>{approved ? <>Released grade <GradeBadge score={g!.score} points={a.points} /></> : "Grading is locked while another grader has it."}</p></div>
         ) : (

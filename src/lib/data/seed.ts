@@ -50,7 +50,7 @@ export function buildSeed(now = new Date()): Seed {
 
   const s: Seed = {
     profiles: [], contacts: [], staff_invites: [], domains: [], courses: [], course_graders: [],
-    enrollments: [], sessions: [], course_files: [], announcements: [], assignments: [],
+    enrollments: [], sessions: [], course_files: [], student_notes: [], announcements: [], assignments: [],
     rubric_criteria: [], assignment_graders: [], submissions: [], submission_files: [], grades: [],
     grading_holds: [], audit_log: [], app_settings: [], section_seen: [], attendance: [], course_zoom: [], inviteTokens: {}, blobs: {},
   };
@@ -108,6 +108,7 @@ export function buildSeed(now = new Date()): Seed {
   filler.slice(0, 29).forEach((id) => enroll(py3, id));
   filler.slice(0, 25).forEach((id) => enroll(web1, id));
   enroll(py3, stu[0], "requested", ago(DAY));
+  enroll(sql2, stu[2]); // also in Karan's course: Priya never sees it on her student pages
   reqIds.forEach((id, i) => enroll(ml7, id, "requested", ago(reqs[i][2])));
 
   // ---- sessions: Mon–Fri 9:30 PM IST (16:00 UTC) for 8 weeks ----
@@ -121,10 +122,12 @@ export function buildSeed(now = new Date()): Seed {
 
   // ---- course files: notes in Storage, recordings as links ----
   s.course_files.push(
-    { id: "f-1", course_id: ml7, kind: "note", title: "Week 3 slides.pdf", storage_path: `${ml7}/f-1-week-3-slides.pdf`, url: null, size_bytes: 2_200_000, uploaded_by: priya, created_at: ago(2 * DAY) },
-    { id: "f-2", course_id: ml7, kind: "recording", title: "Recording – Ensembles", storage_path: null, url: "https://drive.google.com/file/d/demo-ensembles/view", size_bytes: null, uploaded_by: priya, created_at: ago(3 * DAY) },
-    { id: "f-3", course_id: ml7, kind: "note", title: "Syllabus.pdf", storage_path: `${ml7}/f-3-syllabus.pdf`, url: null, size_bytes: 340_000, uploaded_by: priya, created_at: iso(ml7Start) },
+    { id: "f-1", course_id: ml7, kind: "note", title: "Week 3 slides.pdf", storage_path: `${ml7}/f-1-week-3-slides.pdf`, url: null, size_bytes: 2_200_000, uploaded_by: priya, created_at: ago(2 * DAY), folder: "Week 3" },
+    { id: "f-2", course_id: ml7, kind: "recording", title: "Recording – Ensembles", storage_path: null, url: "https://drive.google.com/file/d/demo-ensembles/view", size_bytes: null, uploaded_by: priya, created_at: ago(3 * DAY), folder: "" },
+    { id: "f-3", course_id: ml7, kind: "note", title: "Syllabus.pdf", storage_path: `${ml7}/f-3-syllabus.pdf`, url: null, size_bytes: 340_000, uploaded_by: priya, created_at: iso(ml7Start), folder: "" },
+    { id: "f-4", course_id: ml7, kind: "note", title: "housing.csv", storage_path: `${ml7}/f-4-housing.csv`, url: null, size_bytes: 48, uploaded_by: priya, created_at: ago(2 * DAY), folder: "Week 3/Data" },
   );
+  s.blobs[`${ml7}/f-4-housing.csv`] = "sqft,price\n1200,310000\n1800,425000\n";
   s.blobs[`${ml7}/f-1-week-3-slides.pdf`] = SAMPLE_PDF("Week 3 slides");
   s.blobs[`${ml7}/f-3-syllabus.pdf`] = SAMPLE_PDF("AI/ML Batch 7 syllabus");
 
@@ -135,9 +138,9 @@ export function buildSeed(now = new Date()): Seed {
   );
 
   // ---- assignments (due Wednesdays 11:59 PM IST = 18:29 UTC) ----
-  const assign = (id: string, o: Omit<Tables["assignments"], "id" | "course_id" | "created_at" | "published_at" | "points"> & { rub: [string, number][]; gr: string[] }) => {
+  const assign = (id: string, o: Omit<Tables["assignments"], "id" | "course_id" | "created_at" | "published_at" | "points" | "submit_via"> & { submit_via?: "files" | "github"; rub: [string, number][]; gr: string[] }) => {
     const { rub, gr, ...rest } = o;
-    s.assignments.push({ id, course_id: ml7, created_at: ago(30 * DAY), published_at: ago(25 * DAY), points: rub.reduce((a, r) => a + r[1], 0), ...rest });
+    s.assignments.push({ id, course_id: ml7, created_at: ago(30 * DAY), published_at: ago(25 * DAY), points: rub.reduce((a, r) => a + r[1], 0), ...rest, submit_via: rest.submit_via ?? "files" });
     rub.forEach(([label, max], i) => s.rubric_criteria.push({ id: `${id}-r${i + 1}`, assignment_id: id, label, max_points: max, position: i }));
     gr.forEach((g) => s.assignment_graders.push({ assignment_id: id, grader_id: g }));
   };
@@ -145,6 +148,7 @@ export function buildSeed(now = new Date()): Seed {
   assign("a-3", { title: "Week 3: Exploratory data analysis", due_at: iso(at(ml7Start, 23, "18:29")), allowed_types: ["ipynb", "csv"], late_policy: "accept", instructions: "Explore the housing dataset. Show three findings with a chart each and a short written summary.", rub: [["Correct analysis", 40], ["Code quality", 30], ["Write-up", 30]], gr: [arjun, sara] });
   assign("a-4", { title: "Week 4: Linear regression from scratch", due_at: iso(at(ml7Start, 30, "18:29")), allowed_types: ["ipynb", "py", "csv", "zip"], late_policy: "accept", instructions: "Implement gradient descent in a notebook, then compare your result with scikit-learn’s LinearRegression on the same data.", rub: [["Correctness", 40], ["Code quality", 30], ["Write-up", 30]], gr: [arjun] });
   assign("a-5", { title: "Capstone milestone 1: Proposal", due_at: iso(at(ml7Start, 35, "18:29")), allowed_types: ["pdf", "docx"], late_policy: "block", instructions: "One page: the problem, the dataset you will use, and how you will measure success.", rub: [["Problem and data", 20], ["Approach", 20], ["Clarity", 10]], gr: [sara] });
+  assign("a-6", { title: "Capstone project", due_at: iso(at(ml7Start, 54, "18:29")), allowed_types: [], late_policy: "accept", submit_via: "github", instructions: "Build it in a GitHub repository and hand in the link. Keep pushing as you go; we grade what’s there on the due date.", rub: [["Working project", 50], ["Code quality", 25], ["README and demo", 25]], gr: [sara] });
 
   // ---- submissions, files, grades, holds ----
   let sb = 0, sf = 0, gd = 0;
@@ -179,6 +183,8 @@ export function buildSeed(now = new Date()): Seed {
   sub("a-3", "Ana Lopez", { files: [["ana.ipynb", 1_300_000], ["notes.zip", 3_100_000]], daysAfterStart: 23 });
   sub("a-4", "Rahul Sharma", { files: [["linreg.ipynb", 1_100_000], ["gd.py", 6_000]], daysAfterStart: 26 });
   sub("a-4", "Zara Ahmed", { files: [["regression.ipynb", 1_600_000]], daysAfterStart: 26 });
+  // a GitHub assignment, handed in as a link
+  s.submissions.push({ id: `sub-${++sb}`, assignment_id: "a-6", student_id: userId("Aisha Patel"), current_version: 1, submitted_at: ago(DAY), is_late: false, status: "submitted", repo_url: "https://github.com/aisha-patel/house-prices" });
 
   // ---- audit log ----
   let au = 0;

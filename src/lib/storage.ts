@@ -5,7 +5,7 @@ import "server-only";
 
 import { isMock } from "./data";
 
-export type Bucket = "submissions" | "course-files" | "exports";
+export type Bucket = "submissions" | "course-files" | "notes" | "exports";
 
 const g = globalThis as unknown as { __smelearnPendingUploads?: Set<string> };
 const pending = () => (g.__smelearnPendingUploads ??= new Set());
@@ -62,4 +62,25 @@ export async function signedDownloadUrl(bucket: Bucket, path: string, fileName: 
 async function userClient() {
   const { createClient } = await import("./supabase/server");
   return createClient();
+}
+
+/**
+ * Server only: store a generated file in the private exports bucket (overwriting
+ * the last one at that path) and return a 60-second link to it. Exports have no
+ * user policies, so this uses the service role; call it only for data the
+ * caller was already allowed to read.
+ */
+export async function saveExport(path: string, bytes: Uint8Array, fileName: string): Promise<string> {
+  if (isMock()) {
+    const { mockBlobs } = await import("./data/mock");
+    mockBlobs()[path] = Buffer.from(bytes);
+    return mockUrl("exports", path, `&name=${encodeURIComponent(fileName)}`);
+  }
+  const { createAdminClient } = await import("./supabase/admin");
+  const admin = createAdminClient().storage.from("exports");
+  const up = await admin.upload(path, bytes, { upsert: true, contentType: "application/zip" });
+  if (up.error) throw up.error;
+  const { data, error } = await admin.createSignedUrl(path, 60, { download: fileName });
+  if (error) throw error;
+  return data.signedUrl;
 }
