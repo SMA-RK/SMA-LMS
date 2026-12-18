@@ -28,9 +28,13 @@ async function StudentHome() {
     ].filter(Boolean)),
   ];
   const badges = await courseBadges(v, h.mine.map((c) => c.id));
-  const todo = h.overdue.length + h.soon.length + h.due.length;
+  // Overdue work is named as overdue, never as "coming up".
+  const late = h.overdue.length, ahead = h.upcoming;
+  const work = late && ahead ? `You have ${plural(late, "assignment")} overdue and ${ahead} coming up.`
+    : late ? `You have ${plural(late, "assignment")} overdue.`
+    : ahead ? `You have ${plural(ahead, "assignment")} coming up.` : null;
   const nl = h.next ? startsLabel(h.next.session.starts_at, tz, h.next.session.duration_min) : null;
-  const summary = nl === "Today" || nl === "Live now" || nl?.startsWith("Starting") ? "You have class today." : todo ? `You have ${plural(todo, "assignment")} coming up.` : h.mine.length ? "You’re all caught up." : "Let’s find you a course.";
+  const summary = nl === "Today" || nl === "Live now" || nl?.startsWith("Starting") ? "You have class today." : work ? work : h.mine.length ? "You’re all caught up." : "Let’s find you a course.";
   return (
     <div className="wrapc">
       <Hd bar="Home" t={<>{greeting(tz)}, {firstName(v.full_name)}<span className="sub">{summary}</span></>} eye={fmtToday(tz)} />

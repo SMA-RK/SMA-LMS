@@ -177,6 +177,7 @@ export async function studentHome(v: Viewer) {
     overdue: overdue.map(withCourse),
     updates: live.map((c) => ({ course: c, ...(badges.get(c.id) ?? NO_BADGES) })).filter((b) => b.announcements + b.grades + b.sessions + b.files > 0),
     due: due.filter((a) => Date.parse(a.due_at) >= Date.now() + 864e5).slice(0, 3).map((a) => ({ ...a, courseName: cn.get(a.course_id)?.name ?? "" })),
+    upcoming: due.length, // every assignment still to hand in before its due date (the list above shows only a few)
     mine,
     requested: cs.filter((c) => requestedIds.includes(c.id)),
   };
