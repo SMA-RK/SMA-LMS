@@ -80,6 +80,7 @@ let applied = null;
 const deps = (over = {}) => ({
   session: async () => ({ id: "x", starts_at: "2026-01-05T16:00:00.000Z", duration_min: 90, status: "scheduled", zoom_url: "https://zoom.us/j/88120044171", ...over }),
   roster: async () => roster,
+  minPct: async () => 50,
   apply: async (_id, rows, un, inst, classMin) => { applied = { rows, un, inst, classMin }; return roster.length; },
   participants: async () => ({ instance: "i1", participants: [P("Emily Chen", "emily.chen@gmail.com", 0, 90)] }),
 });
@@ -93,7 +94,7 @@ ok(classLength([P("Host", "host@x.com", 2, 25), P("Emily Chen", "emily.chen@gmai
 ok(classLength([{ name: "A", email: null, join_time: null, leave_time: null, seconds: 600 }]) === null, "no join and leave times: no length (the scheduled length is used)");
 applied = null;
 const msg = await syncSession("x", { ...deps(), participants: async () => ({ instance: "i2", participants: [P("Host", "h@x.com", 0, 20), P("Emily Chen", "emily.chen@gmail.com", 1, 12)] }) });
-ok(applied.classMin === 20 && msg.includes("ran 20 min") && msg.includes("from 20 min"), "an early end passes the real length (20 of 90 min) to the database");
+ok(applied.classMin === 20 && msg.includes("ran 20 min") && msg.includes("needs 10+ of 20 min"), "an early end passes the real length (20 of 90 min) to the database");
 await syncSession("x", { ...deps(), participants: async () => ({ instance: "i3", participants: [P("Host", "h@x.com", 0, 120), P("Emily Chen", "emily.chen@gmail.com", 0, 120)] }) });
 ok(applied.classMin === 120, "a class that ran over passes its real length; the database caps it at the scheduled 90");
 let err = "";

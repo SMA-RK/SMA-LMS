@@ -48,6 +48,8 @@ export type SyncDeps = {
   session(id: string): Promise<{ id: string; starts_at: string; duration_min: number; status: string; zoom_url: string | null } | null>;
   roster(sessionId: string): Promise<RosterRow[]>;
   apply(sessionId: string, rows: Matched[], unmatched: Unmatched[], instance: string, classMin: number | null): Promise<number>;
+  /** The admin's attendance threshold, in percent. */
+  minPct(): Promise<number>;
   participants?: (meetingId: string, startsAt: string) => Promise<{ instance: string; participants: Participant[] } | null>;
 };
 
@@ -78,8 +80,9 @@ export async function syncSession(sessionId: string, d: SyncDeps): Promise<strin
   const ran = classLength(got.participants);
   await d.apply(sessionId, matched, unmatched, got.instance, ran);
   const base = ran ? Math.min(ran, s.duration_min) : s.duration_min;
+  const need = Math.max(1, Math.ceil((base * (await d.minPct())) / 100));
   return `Attendance updated: ${matched.length} student${matched.length === 1 ? "" : "s"} found in Zoom${unmatched.length ? `, ${unmatched.length} not matched` : ""}. ` +
-    (ran ? `The class ran ${ran} min in Zoom, so present is worked out from ${base} min.` : `Zoom gave no times, so present is worked out from the scheduled ${base} min.`);
+    (ran ? `The class ran ${ran} min in Zoom${ran > s.duration_min ? ` (counted as the scheduled ${s.duration_min})` : ""}, so present needs ${need}+ of ${base} min.` : `Zoom gave no times, so present needs ${need}+ of the scheduled ${base} min.`);
 }
 
 /** Service-role dependencies for the live database. */
@@ -97,6 +100,10 @@ export async function liveDeps(): Promise<SyncDeps> {
       const { data, error } = await sb.rpc("attendance_roster", { p_session_id: id });
       if (error) throw error;
       return (data ?? []) as RosterRow[];
+    },
+    async minPct() {
+      const { data } = await sb.from("app_settings").select("attendance_min_pct").eq("id", 1).maybeSingle();
+      return data?.attendance_min_pct ?? 50;
     },
     async apply(id, rows, unmatched, instance, classMin) {
       const { data, error } = await sb.rpc("apply_attendance", { p_session_id: id, p_rows: rows, p_unmatched: unmatched, p_instance: instance, p_class_min: classMin });

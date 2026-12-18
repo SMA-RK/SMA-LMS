@@ -251,6 +251,7 @@ export async function syncAttendance(sessionId: string) {
         return await syncSession(sessionId, {
           session: async () => ({ ...s, zoom_url: (await db.select("course_zoom", { course_id: c.id }))[0]?.url ?? null }),
           roster: (id) => db.rpc("attendance_roster", { session_id: id }),
+          minPct: async () => (await db.select("app_settings"))[0]?.attendance_min_pct ?? 50,
           apply: (id, rows, unmatched, instance, classMin) => db.rpc("apply_attendance", { session_id: id, rows, unmatched, instance, class_min: classMin ?? undefined }),
           participants: async (_m, startsAt) => demoParticipants(await db.rpc("attendance_roster", { session_id: sessionId }), startsAt, s.duration_min),
         });
