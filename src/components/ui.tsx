@@ -123,9 +123,10 @@ export const Fl = ({ label, name, hint, children, opt }: { label: ReactNode; nam
  * A way into a section. Reads top to bottom as: what it is (t), the one fact worth knowing (v, in words,
  * not a bare number), and quiet context (s). The chevron, on the title line like a list row's, says it opens.
  */
-export function Tile({ href, t, v, s, ic, badge, tone = "" }: { href: string; t: ReactNode; v?: ReactNode; s?: ReactNode; ic?: string; badge?: number; tone?: "" | "o" | "r" }) {
+/** A summary card that links somewhere. `open` marks a card whose own list is showing below (the arrow points down). */
+export function Tile({ href, t, v, s, ic, badge, tone = "", open, scroll }: { href: string; t: ReactNode; v?: ReactNode; s?: ReactNode; ic?: string; badge?: number; tone?: "" | "o" | "r"; open?: boolean; scroll?: boolean }) {
   return (
-    <Link href={href} className={`tile${tone ? " " + tone : ""}`}>
+    <Link href={href} scroll={scroll} aria-expanded={open} className={`tile${tone ? " " + tone : ""}${open ? " open" : ""}`}>
       <span className="tl-h">
         {ic && <i className="f7-icons lead" aria-hidden="true">{ic}</i>}
         <span className="tl-t">{t}</span>
