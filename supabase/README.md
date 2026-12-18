@@ -1,4 +1,4 @@
-# SMELearn database scripts
+# SMALearn database scripts
 
 Run these in the Supabase SQL Editor. Never edit `setup-new-project.sql` or `apply-to-existing-project.sql` by hand: they are generated from `migrations/` and `seed-domains.sql` by `node supabase/tests/build-apply.mjs`.
 
@@ -9,7 +9,7 @@ Run these in the Supabase SQL Editor. Never edit `setup-new-project.sql` or `app
 | 1 | `setup-new-project.sql` | Once, on the empty project. Contains migrations 0001 to 0011 and the four course domains, in one transaction. |
 | 2 | `set-first-admin.sql` | After the first administrator has signed in once with Google. Replace `<smatech-admin-email>` first. |
 
-## An existing project that already runs SMELearn
+## An existing project that already runs SMALearn
 
 Run only the migrations it does not have yet, in number order.
 

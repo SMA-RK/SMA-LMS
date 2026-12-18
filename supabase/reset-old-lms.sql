@@ -1,5 +1,5 @@
 -- ONE-TIME: clears the OLD SMATech LMS tables (batches, tracks, attendance, …)
--- from a Supabase project so the SMELearn migrations can be applied there.
+-- from a Supabase project so the SMALearn migrations can be applied there.
 -- Keeps auth.users (people can still sign in) and remembers who was admin.
 -- Deletes all old app data: batches, enrollments, submissions, materials, logs.
 
@@ -28,5 +28,5 @@ begin
   end loop;
 end $$;
 
--- Old storage buckets from the previous app stay; SMELearn uses its own.
+-- Old storage buckets from the previous app stay; SMALearn uses its own.
 drop policy if exists "submissions: student uploads reserved path" on storage.objects;

@@ -24,7 +24,8 @@ export async function GET(request: NextRequest) {
       p_user_id: data.user.id,
     });
     if (e || !(r as { ok?: boolean } | null)?.ok) {
-      const reason = (r as { reason?: string } | null)?.reason ?? e?.message ?? "This invite couldn’t be used.";
+      // The database text still says the old product name (migration 0002); show the current one.
+      const reason = ((r as { reason?: string } | null)?.reason ?? e?.message ?? "This invite couldn’t be used.").replaceAll("SMELearn", "SMALearn");
       return NextResponse.redirect(`${origin}/invite/${encodeURIComponent(token)}?error=${encodeURIComponent(reason)}`);
     }
   }

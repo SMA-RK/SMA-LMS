@@ -1,4 +1,4 @@
-# SMELearn Production Deployment Guide
+# SMALearn Production Deployment Guide
 
 <div class="meta">SMATech · Version 2.1 · 16 December 2026 · Replaces the Production Go-Live Guide 1.0</div>
 
@@ -10,7 +10,7 @@ This guide repeats, for production, everything that was set up on the temporary 
 |---|---|
 | Who follows it | One person at a computer, with access to SMATech's mailbox and payment card |
 | Time | About 4 hours of work, spread over 1 to 2 days because of DNS and reviews |
-| Companion document | *SMELearn Original Domain Checklist*: tick items there as each step here is finished |
+| Companion document | *SMALearn Original Domain Checklist*: tick items there as each step here is finished |
 | Secrets | Never written in this document, in email, in chat or in the repository. They live in the password manager and in Vercel |
 
 Each part starts with a **Go to** line: the website, then the menus to click, in order, separated by arrows. Screenshots are from the test setup, with names and addresses replaced. Red boxes mark what to click, and the numbers give the order.
@@ -27,7 +27,7 @@ Decide these first and write them on the record sheet in section 17. Wherever th
 | `<app-host>` | The address people will open | `learn.smatech.com` |
 | `<sub>` | The part of `<app-host>` before the domain | `learn` |
 | `<owner-email>` | The SMATech mailbox that owns every account | `it@smatech.com` |
-| `<admin-email>` | The Google account of the first SMELearn administrator | `admin@smatech.com` |
+| `<admin-email>` | The Google account of the first SMALearn administrator | `admin@smatech.com` |
 | `<prod-ref>` | The new Supabase project's reference, shown in its Project URL | `abcdefghijklmnop` |
 | `<github-org>` | SMATech's GitHub organization | `smatech` |
 
@@ -269,26 +269,26 @@ Google requires a public home page and a privacy policy before an app can be ope
 
 | Page | Suggested address | Content |
 |---|---|---|
-| Home page | `https://<domain>` | SMATech's website, with a sentence about the SMELearn course portal and a link to the privacy policy |
-| Privacy policy | `https://<domain>/privacy` | What SMELearn stores (name, email, phone if given, coursework, grades, attendance), why, for how long, who can see it, and how to ask for deletion. SMATech should approve the wording |
+| Home page | `https://<domain>` | SMATech's website, with a sentence about the SMALearn course portal and a link to the privacy policy |
+| Privacy policy | `https://<domain>/privacy` | What SMALearn stores (name, email, phone if given, coursework, grades, attendance), why, for how long, who can see it, and how to ask for deletion. SMATech should approve the wording |
 
-SMELearn does not include a privacy policy page today. Publish one on SMATech's website, or ask for a public page to be added to the app, before 7.3.
+SMALearn does not include a privacy policy page today. Publish one on SMATech's website, or ask for a public page to be added to the app, before 7.3.
 
 ### 7.2 Create the project and confirm the domain
 
 <div class="nav" markdown="span">**Go to:** **console.cloud.google.com** → project picker → **New project**, then **search.google.com/search-console → Add property**</div>
 
 1. Go to **console.cloud.google.com**, signed in as `<owner-email>`, and accept the terms.
-2. Top bar → project picker → **New project**. Name: `SMELearn`. Choose SMATech's organization if one is offered. Create it, then select it in the picker.
+2. Top bar → project picker → **New project**. Name: `SMALearn`. Choose SMATech's organization if one is offered. Create it, then select it in the picker.
 3. In a new tab, open **search.google.com/search-console → Add property → Domain**, type `<domain>`, and copy the TXT value shown.
 4. In Cloudflare, **DNS → Records → Add record**: type **TXT**, name `@`, and the copied value. Save, then click **Verify** in Search Console.
 
 ### 7.3 Branding and audience
 
-<div class="nav" markdown="span">**Go to:** **console.cloud.google.com** → project `SMELearn` → menu → **Google Auth Platform → Branding**, then **Data Access**</div>
+<div class="nav" markdown="span">**Go to:** **console.cloud.google.com** → project `SMALearn` → menu → **Google Auth Platform → Branding**, then **Data Access**</div>
 
 1. In Google Cloud, search for **Google Auth Platform** and open it. Click **Get started** if shown.
-2. **App information:** app name `SMELearn`; user support email `<owner-email>`.
+2. **App information:** app name `SMALearn`; user support email `<owner-email>`.
 3. **Audience:** **External**. Students use personal Gmail accounts.
 4. **Contact information:** `<owner-email>`. Accept the policy and click **Create**.
 5. Open **Branding** and fill in:
@@ -304,7 +304,7 @@ SMELearn does not include a privacy policy page today. Publish one on SMATech's 
 
 <div class="nav" markdown="span">**Go to:** **console.cloud.google.com** → **Google Auth Platform → Clients → Create client**</div>
 
-1. **Clients → Create client.** Application type: **Web application**. Name: `SMELearn production`.
+1. **Clients → Create client.** Application type: **Web application**. Name: `SMALearn production`.
 2. **Authorized JavaScript origins → Add URI:** `https://<app-host>`
 3. **Authorized redirect URIs → Add URI:** `https://<prod-ref>.supabase.co/auth/v1/callback`
 4. Click **Create**. Copy the **Client ID** and **Client secret** into the password manager at once; the secret may not be shown again.
@@ -343,7 +343,7 @@ The redirect goes to Supabase, not to `<app-host>`. This is the most common mist
 
 ## 9. Step 7: Resend email
 
-SMELearn sends invitations, approvals, new assignments and grades through Resend. Until a domain is verified, Resend delivers only to the Resend account owner's own address, so a test sent to yourself does not prove that others receive email.
+SMALearn sends invitations, approvals, new assignments and grades through Resend. Until a domain is verified, Resend delivers only to the Resend account owner's own address, so a test sent to yourself does not prove that others receive email.
 
 ### 9.1 Account and plan
 
@@ -401,7 +401,7 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=<publishable key>
 SUPABASE_SERVICE_ROLE_KEY=<secret key>
 NEXT_PUBLIC_SITE_URL=https://<app-host>
 RESEND_API_KEY=<Resend key>
-EMAIL_FROM=SMELearn <noreply@<app-host>>
+EMAIL_FROM=SMALearn <noreply@<app-host>>
 CRON_SECRET=<the generated value>
 ```
 
@@ -428,7 +428,7 @@ Never add `SMELEARN_DATA` in production. It switches the site to demonstration d
 5. Set **Environments** to **Production** only. Previews of unfinished work must not reach the production database.
 6. Click **Create Project**. If **Optional Integrations** suggests Supabase, do not add it; the settings already connect the existing project.
 7. Click **Deploy** and wait for **Deployed to Production**.
-8. Click **Visit**. The SMELearn sign-in page should appear, without a "Demo data" bar. Do not sign in at the `.vercel.app` address.
+8. Click **Visit**. The SMALearn sign-in page should appear, without a "Demo data" bar. Do not sign in at the `.vercel.app` address.
 9. Delete the text block from 10.2.
 
 <figure><img src="images/vercel-1-import.png" alt="Items 1 and 2: the Vercel start page. Click Import next to Import Project"><figcaption>Items 1 and 2: the Vercel start page. Click Import next to Import Project</figcaption></figure>
@@ -529,7 +529,7 @@ Use separate Google accounts. `name+test@gmail.com` is the same Google account a
 | 7 | Student tries to open another student's work | Refused | |
 | 8 | Administrator exports a report and opens the Activity log | Both show the actions above | |
 
-Then run the complete test plan in the *SMELearn Temporary Domain Test Guide*, section 9. Afterwards, delete the test people from **People** and have a developer remove the test course in the **SQL Editor**; the portal can close a course but not delete one.
+Then run the complete test plan in the *SMALearn Temporary Domain Test Guide*, section 9. Afterwards, delete the test people from **People** and have a developer remove the test course in the **SQL Editor**; the portal can close a course but not delete one.
 
 **Done when:** every row passes.
 
@@ -547,7 +547,7 @@ Attendance is read from Zoom after each class. Until this is set up, instructors
 <div class="nav" markdown="span">**Go to:** **marketplace.zoom.us** → **Develop → Build App → Server-to-Server OAuth App**</div>
 
 1. Sign in to **marketplace.zoom.us** as the Zoom account's owner or administrator.
-2. **Develop → Build App → Server-to-Server OAuth App → Create.** Name: `SMELearn production`.
+2. **Develop → Build App → Server-to-Server OAuth App → Create.** Name: `SMALearn production`.
 3. **App Credentials:** save the **Account ID**, **Client ID** and **Client Secret** in the password manager.
 4. **Information:** fill in the description, company and contact `<owner-email>`.
 5. **Scopes → Add Scopes:**
@@ -581,7 +581,7 @@ For each course meeting on zoom.us, turn on **Require authentication to join**. 
 
 ## 13. Step 11: Security settings
 
-Complete this step before real students are invited. It has three parts: what SMELearn already does, what to turn on in each service, and how to check it.
+Complete this step before real students are invited. It has three parts: what SMALearn already does, what to turn on in each service, and how to check it.
 
 ### 13.1 Already built in
 
@@ -589,7 +589,7 @@ Nothing needs to be done for these. They are listed so that a later change does 
 
 | Protection | How it works |
 |---|---|
-| Sign-in | Google only. SMELearn never stores passwords |
+| Sign-in | Google only. SMALearn never stores passwords |
 | Staff accounts | By invitation only. The link works only for the invited Google email |
 | Access to data | Row-level security in the database: students see only their own work, and staff only their courses |
 | Files | Private storage. Each download link expires after 60 seconds |
@@ -671,10 +671,10 @@ About item 3: a whole class on one office or college network shares an IP addres
 
 ### 13.8 Google, Resend and Zoom
 
-1. **Google Auth Platform → Clients → SMELearn production:** one JavaScript origin and one redirect URI only. No localhost.
+1. **Google Auth Platform → Clients → SMALearn production:** one JavaScript origin and one redirect URI only. No localhost.
 2. **Google Auth Platform → Data Access:** only `openid`, `email` and `profile`.
 3. **Resend → API Keys:** one key, **Sending access**, limited to `<app-host>`. Delete any other key.
-4. **Zoom Marketplace → SMELearn production → Scopes:** only the scopes in 12.2.
+4. **Zoom Marketplace → SMALearn production → Scopes:** only the scopes in 12.2.
 5. **Zoom meetings:** require sign-in to join (12.4), and keep the passcode on.
 
 ### 13.9 Secrets
@@ -723,7 +723,7 @@ Never send a secret by email or chat, put it in a screenshot, or save it in the 
 
 ### 14.1 Before opening
 
-1. Every line of the *SMELearn Original Domain Checklist* is ticked, including the flag at the top, and every check in 13.11 passes.
+1. Every line of the *SMALearn Original Domain Checklist* is ticked, including the flag at the top, and every check in 13.11 passes.
 2. Test people and test courses are removed from production (11.4).
 3. Staff are invited from **People**. They cannot sign up by themselves.
 4. Real courses are created, with Zoom links.
@@ -738,7 +738,7 @@ Never send a secret by email or chat, put it in a screenshot, or save it in the 
 After a week without problems:
 
 1. **Test Vercel project:** remove the temporary domain under **Domains**, then delete the project under **Settings**.
-2. **Cloudflare, temporary domain:** delete only the records added for SMELearn (the CNAME for the portal and the Resend records). Leave every other record.
+2. **Cloudflare, temporary domain:** delete only the records added for SMALearn (the CNAME for the portal and the Resend records). Leave every other record.
 3. **Resend, test account:** delete the test API key and the temporary domain.
 4. **Google, test project:** delete the test sign-in client.
 5. **Supabase, test project:** keep it for development, or delete it. Never point production at it.

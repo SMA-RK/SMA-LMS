@@ -1,10 +1,10 @@
-# SMELearn Temporary Domain Test Guide
+# SMALearn Temporary Domain Test Guide
 
 <div class="meta">SMATech · Version 1.0 · 15 December 2026</div>
 
 ## 1. What this sets up
 
-SMELearn runs at `https://<temp-domain>` with real Google sign-in and real email, on free plans, so that several people can test it together. It keeps using the current Supabase project. The move to the original domain is covered by the companion document, *SMELearn Original Domain Checklist*.
+SMALearn runs at `https://<temp-domain>` with real Google sign-in and real email, on free plans, so that several people can test it together. It keeps using the current Supabase project. The move to the original domain is covered by the companion document, *SMALearn Original Domain Checklist*.
 
 | Placeholder | Meaning |
 |---|---|
@@ -32,7 +32,7 @@ Follow the steps in order. Steps 1 to 6 take about an hour, plus the time DNS ne
 | `SUPABASE_SERVICE_ROLE_KEY` | Same as in `.env.local`. Mark as Sensitive |
 | `NEXT_PUBLIC_SITE_URL` | `https://<temp-domain>`, with no slash at the end |
 | `RESEND_API_KEY` | The key from Step 5 (add it then). Mark as Sensitive |
-| `EMAIL_FROM` | `SMELearn <noreply@<temp-domain>>` |
+| `EMAIL_FROM` | `SMALearn <noreply@<temp-domain>>` |
 | `CRON_SECRET` | A new random value, from `openssl rand -hex 32`. Mark as Sensitive |
 | `ZOOM_ACCOUNT_ID`, `ZOOM_CLIENT_ID`, `ZOOM_CLIENT_SECRET` | Same as in `.env.local`. Mark as Sensitive. Optional; replaced after the test |
 
@@ -60,7 +60,7 @@ Any later change to a variable takes effect only after **Deployments → Redeplo
 **Google Cloud → Google Auth Platform**
 
 1. **Clients → the existing client:** the redirect URI stays `https://<ref>.supabase.co/auth/v1/callback`. Google returns to Supabase, not to the portal, so it does not change with the domain. Add `https://<temp-domain>` to **Authorized JavaScript origins**.
-2. **Audience:** click **Publish app** so that any Google account can sign in. SMELearn asks only for name and email, so no Google security review is expected. Alternatively, stay in Testing and add every tester as a test user.
+2. **Audience:** click **Publish app** so that any Google account can sign in. SMALearn asks only for name and email, so no Google security review is expected. Alternatively, stay in Testing and add every tester as a test user.
 
 **Check:** in a private window, open `https://<temp-domain>`, sign in with Google, and confirm the browser returns to the same address, not localhost.
 

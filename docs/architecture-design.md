@@ -1,4 +1,4 @@
-# SMELearn Architecture Design
+# SMALearn Architecture Design
 
 <div class="meta">SMATech · Version 2.0 · 14 December 2026 · Supersedes version 1.0 (13 December 2026)</div>
 
@@ -6,10 +6,10 @@
 
 | Item | Detail |
 |---|---|
-| System | SMELearn, the SMATech learning portal |
+| System | SMALearn, the SMATech learning portal |
 | Version | 2.0, updated to reflect the system as built |
 | Status | Phase 1 implemented; connected to the SMATech Supabase project and verified end to end |
-| Companion document | SMELearn Backend Build Plan, version 2.0 |
+| Companion document | SMALearn Backend Build Plan, version 2.0 |
 
 ### Changes from version 1.0
 
@@ -32,7 +32,7 @@
 
 ## 1. Summary
 
-SMELearn is a Next.js application, hosted on Vercel, that uses Supabase for sign-in, the Postgres database and file storage, and Resend for email. Access control is enforced inside the database through row-level security, and student files travel directly from the browser to storage. This document describes the architecture as implemented for Phase 1.
+SMALearn is a Next.js application, hosted on Vercel, that uses Supabase for sign-in, the Postgres database and file storage, and Resend for email. Access control is enforced inside the database through row-level security, and student files travel directly from the browser to storage. This document describes the architecture as implemented for Phase 1.
 
 ## 2. Context and goals
 
@@ -62,7 +62,7 @@ SMATech runs cohort courses, such as AI/ML Batch 7, taught live over Zoom. The p
 - Hosting recordings. Recordings remain in SMATech's Google Drive or on unlisted YouTube; the portal stores links.
 - Password or email-code sign-in. Google is the only sign-in method.
 - Plagiarism detection, payments, certificates and mobile applications.
-- Multiple organizations. SMELearn serves SMATech only.
+- Multiple organizations. SMALearn serves SMATech only.
 - Co-instructors. Each course has one instructor in version 1.
 
 ## 4. System overview
@@ -282,7 +282,7 @@ Storage policies allow a student to write only to the exact path the server rese
 ```mermaid
 sequenceDiagram
   participant B as Browser
-  participant A as SMELearn
+  participant A as SMALearn
   participant G as Google
   participant S as Supabase
   B->>A: Continue with Google
@@ -341,7 +341,7 @@ stateDiagram-v2
 ```mermaid
 sequenceDiagram
   participant B as Browser
-  participant A as SMELearn
+  participant A as SMALearn
   participant D as Postgres
   participant S as Storage
   B->>B: check type, size, executables (instant feedback)
@@ -598,5 +598,5 @@ Phase 1 currently runs against a single Supabase project. A separate staging pro
 ## References
 
 - Approved prototype: `design/prototype/` in the repository
-- SMELearn Backend Build Plan, version 2.0
+- SMALearn Backend Build Plan, version 2.0
 - Repository documentation: `README.md` (setup) and `test-files/README.md` (upload testing)

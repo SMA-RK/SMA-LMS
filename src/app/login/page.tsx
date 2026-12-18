@@ -9,7 +9,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
   const sp = await searchParams;
   const v = await getViewer();
   if (v && v.status === "active") redirect("/");
-  const msg = sp.reason === "deactivated" ? "Your account is deactivated. Ask your SMELearn admin if this is a mistake." : sp.error;
+  const msg = sp.reason === "deactivated" ? "Your account is deactivated. Ask your SMALearn admin if this is a mistake." : sp.error;
   return (
     <AuthShell>
       <h1>Sign in</h1>

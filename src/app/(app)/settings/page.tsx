@@ -25,7 +25,7 @@ export default async function Settings() {
           <SignOutButton />
         </div>
         <div className="fl"><span>Time zone</span>
-          <div className="tz-read"><I n="clock" /><b>{tzLabel(v.time_zone)}</b><small>Set by this device. Every time in SMELearn follows it.</small></div>
+          <div className="tz-read"><I n="clock" /><b>{tzLabel(v.time_zone)}</b><small>Set by this device. Every time in SMALearn follows it.</small></div>
         </div>
       </div>
       <h2>Appearance</h2>

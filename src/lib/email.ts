@@ -11,11 +11,11 @@ const esc = (s: unknown) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&
 
 function layout(title: string, body: string, cta?: { href: string; label: string }) {
   return `<!doctype html><html><body style="margin:0;background:#f5f5f7;font-family:-apple-system,Segoe UI,Roboto,sans-serif;color:#1d1d1f">
-<div style="max-width:520px;margin:0 auto;padding:32px 20px"><div style="font-weight:700;font-size:18px;margin-bottom:20px">SMELearn</div>
+<div style="max-width:520px;margin:0 auto;padding:32px 20px"><div style="font-weight:700;font-size:18px;margin-bottom:20px">SMALearn</div>
 <div style="background:#fff;border-radius:16px;padding:28px"><h1 style="font-size:20px;margin:0 0 12px">${esc(title)}</h1>
 <div style="font-size:15px;line-height:1.55;color:#3a3a3c">${body}</div>
 ${cta ? `<a href="${esc(cta.href)}" style="display:inline-block;margin-top:20px;background:#0a84ff;color:#fff;text-decoration:none;font-weight:600;padding:11px 20px;border-radius:980px">${esc(cta.label)}</a>` : ""}
-</div><p style="font-size:12px;color:#86868b;margin-top:16px">You get this because you use SMELearn. Change email settings in Settings.</p></div></body></html>`;
+</div><p style="font-size:12px;color:#86868b;margin-top:16px">You get this because you use SMALearn. Change email settings in Settings.</p></div></body></html>`;
 }
 
 type Msg = { subject: string; html: string };
@@ -38,7 +38,7 @@ export async function sendEmail(to: string, msg: Msg): Promise<{ ok: boolean; er
   const r = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: process.env.EMAIL_FROM || "SMELearn <onboarding@resend.dev>", to, subject: msg.subject, html: msg.html }),
+    body: JSON.stringify({ from: process.env.EMAIL_FROM || "SMALearn <onboarding@resend.dev>", to, subject: msg.subject, html: msg.html }),
   }).catch((e: Error) => ({ ok: false, status: 0, text: async () => e.message }) as const);
   return r.ok ? { ok: true } : { ok: false, error: `Resend ${r.status}: ${(await r.text()).slice(0, 200)}` };
 }
@@ -46,8 +46,8 @@ export async function sendEmail(to: string, msg: Msg): Promise<{ ok: boolean; er
 export async function sendInviteEmail(to: string, role: string, inviter: string, link: string) {
   if (isMock()) return { ok: true };
   return sendEmail(to, {
-    subject: `${inviter} invited you to SMELearn`,
-    html: layout("You’re invited to SMELearn", `${esc(inviter)} invited you to join as ${role === "instructor" ? "an instructor" : "a grader"}. Sign in with the Google account for <b>${esc(to)}</b>. The link works once, for 7 days.`, { href: link, label: "Accept the invite" }),
+    subject: `${inviter} invited you to SMALearn`,
+    html: layout("You’re invited to SMALearn", `${esc(inviter)} invited you to join as ${role === "instructor" ? "an instructor" : "a grader"}. Sign in with the Google account for <b>${esc(to)}</b>. The link works once, for 7 days.`, { href: link, label: "Accept the invite" }),
   });
 }
 export const inviteLink = (token: string) => `${SITE()}/invite/${token}`;

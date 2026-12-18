@@ -1,5 +1,5 @@
 // Runs the migrations in an in-process Postgres (PGlite) and walks the whole
-// SMELearn flow through the real SQL functions and row-level security, as each
+// SMALearn flow through the real SQL functions and row-level security, as each
 // role would through Supabase. Usage: npm run test:db
 import { readFileSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";

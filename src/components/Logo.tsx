@@ -1,4 +1,4 @@
-// The SMELearn mark: a learner over an open book. Drawn in currentColor, so it
+// The SMALearn mark: a learner over an open book. Drawn in currentColor, so it
 // takes the colour of whatever it sits in.
 export function Mark({ title }: { title?: string }) {
   return (
@@ -10,4 +10,4 @@ export function Mark({ title }: { title?: string }) {
   );
 }
 
-export const Wordmark = () => <><Mark />SMELearn</>;
+export const Wordmark = () => <><Mark />SMALearn</>;

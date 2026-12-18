@@ -1,4 +1,4 @@
--- ONE-TIME, after the SMELearn migrations on a project that already had users:
+-- ONE-TIME, after the SMALearn migrations on a project that already had users:
 -- give every existing sign-in a profile (as a student) and restore the admins.
 insert into public.profiles (id, full_name, onboarded_at)
 select u.id, coalesce(u.raw_user_meta_data->>'full_name', u.raw_user_meta_data->>'name', split_part(u.email, '@', 1)), null

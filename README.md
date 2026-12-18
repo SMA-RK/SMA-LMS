@@ -1,4 +1,4 @@
-# SMELearn
+# SMALearn
 
 SMATech's learning portal. Built with Next.js 16 and Supabase (Postgres, Google
 sign-in, row-level security and Storage). The frontend and the backend live in
@@ -23,7 +23,7 @@ Who can do what:
 In Supabase, open **SQL Editor**.
 
 - **Project that had the old LMS tables:** paste `supabase/apply-to-existing-project.sql` and run it.
-  It removes the old tables, creates the SMELearn ones and keeps everyone who has signed in.
+  It removes the old tables, creates the SMALearn ones and keeps everyone who has signed in.
   It runs in one transaction.
 - **New, empty project (production):** paste `supabase/setup-new-project.sql` and run it. It contains
   migrations 0001 to 0010 and the course domains, in one transaction.
@@ -33,7 +33,7 @@ Step 1 also creates the private storage buckets `submissions`, `course-files` an
 ### 2. Google OAuth client (console.cloud.google.com)
 
 1. Sign in with the account that should own it (ideally SMATech's), and pick or create a project.
-2. If asked, set up the **OAuth consent screen**: External, app name SMELearn, your email. Save.
+2. If asked, set up the **OAuth consent screen**: External, app name SMALearn, your email. Save.
 3. Go to **APIs & Services > Credentials > Create credentials > OAuth client ID**.
 4. Set Application type to **Web application**.
 5. Under **Authorized redirect URIs**, add `https://<project-ref>.supabase.co/auth/v1/callback`.

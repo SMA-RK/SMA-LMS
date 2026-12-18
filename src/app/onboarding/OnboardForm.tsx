@@ -6,7 +6,7 @@ import { useAct } from "@/components/client";
 import { Fl } from "@/components/ui";
 
 export function OnboardForm({ name, email, phone, tz }: { name: string; email: string; phone: string; tz: string }) {
-  // The device's own time zone (no permission needed). Every time in SMELearn follows it.
+  // The device's own time zone (no permission needed). Every time in SMALearn follows it.
   const [zone, setZone] = useState(tz);
   const form = useRef<HTMLFormElement>(null);
   const { act, pending } = useAct();

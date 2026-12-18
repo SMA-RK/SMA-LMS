@@ -1,8 +1,8 @@
-# SMELearn Original Domain Checklist
+# SMALearn Original Domain Checklist
 
 <div class="meta">SMATech · Version 1.0 · 15 December 2026 · Updated as testing continues</div>
 
-Everything that was set up for the temporary domain and must be repeated or changed when SMELearn moves to the original domain and the paid plans. No secret values are written here. Detailed click-by-click steps are in the *SMELearn Production Deployment Guide*, at the sections shown.
+Everything that was set up for the temporary domain and must be repeated or changed when SMALearn moves to the original domain and the paid plans. No secret values are written here. Detailed click-by-click steps are in the *SMALearn Production Deployment Guide*, at the sections shown.
 
 ## Flag: do this as soon as end-to-end testing ends
 
@@ -62,7 +62,7 @@ Enter all of them for Production, then redeploy.
 | 29 | `SUPABASE_SERVICE_ROLE_KEY` | New project's secret key | Yes, secret | |
 | 30 | `NEXT_PUBLIC_SITE_URL` | `https://<app-host>` | Yes | |
 | 31 | `RESEND_API_KEY` | A new key | Yes, secret | |
-| 32 | `EMAIL_FROM` | `SMELearn <noreply@<app-host>>` | Yes | |
+| 32 | `EMAIL_FROM` | `SMALearn <noreply@<app-host>>` | Yes | |
 | 33 | `CRON_SECRET` | A new random value | Yes, secret | |
 | 34 | `ZOOM_ACCOUNT_ID`, `ZOOM_CLIENT_ID`, `ZOOM_CLIENT_SECRET` | SMATech Zoom app | Yes, secret | |
 | 35 | `SMELEARN_DATA` | Must not exist | Not applicable | |

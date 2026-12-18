@@ -1,4 +1,4 @@
-// Row types for every table in the SMELearn schema (see supabase/migrations).
+// Row types for every table in the SMALearn schema (see supabase/migrations).
 // The mock store and the Supabase client both return these shapes, so the
 // screen queries in lib/queries work unchanged against either.
 

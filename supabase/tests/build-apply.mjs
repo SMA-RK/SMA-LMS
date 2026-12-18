@@ -10,8 +10,8 @@ const build = (file, intro, parts) => {
   console.log("wrote supabase/" + file);
 };
 build("setup-new-project.sql",
-  "-- SMELearn setup for a NEW, EMPTY Supabase project. Paste into SQL Editor and run once.\n-- Creates tables, row-level security, functions, triggers, storage buckets and policies,\n-- account deletion rules, and the course domains. Afterwards: sign in once, then run set-first-admin.sql.",
+  "-- SMALearn setup for a NEW, EMPTY Supabase project. Paste into SQL Editor and run once.\n-- Creates tables, row-level security, functions, triggers, storage buckets and policies,\n-- account deletion rules, and the course domains. Afterwards: sign in once, then run set-first-admin.sql.",
   [...migrations, "seed-domains.sql"]);
 build("apply-to-existing-project.sql",
-  "-- SMELearn upgrade for the development project that held the earlier LMS schema. Not for new projects.",
+  "-- SMALearn upgrade for the development project that held the earlier LMS schema. Not for new projects.",
   ["reset-old-lms.sql", ...migrations, "backfill-existing-users.sql"]);

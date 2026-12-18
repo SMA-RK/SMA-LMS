@@ -47,7 +47,7 @@ export async function GET(req: NextRequest) {
       return [cname.get(s.course_id) ?? "", s.starts_at.slice(0, 16).replace("T", " "), s.topic, name.get(e.student_id) ?? "", r?.status ?? "absent", r?.minutes ?? 0, r?.source === "manual" ? "instructor" : r?.source === "zoom" ? "Zoom" : ""];
     })));
   const buf = await wb.xlsx.writeBuffer();
-  const file = (want === "all" ? "smelearn-everything" : courses[0].name.replace(/\W+/g, "-").toLowerCase()) + ".xlsx";
+  const file = (want === "all" ? "smalearn-everything" : courses[0].name.replace(/\W+/g, "-").toLowerCase()) + ".xlsx";
   return new NextResponse(new Uint8Array(buf as ArrayBuffer), {
     headers: { "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "content-disposition": `attachment; filename="${file}"` },
   });

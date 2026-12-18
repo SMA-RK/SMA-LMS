@@ -11,7 +11,7 @@ import "@/styles/app.css";
 // Self-hosted, with a size-matched fallback, so text does not jump when the font arrives.
 const sans = Instrument_Sans({ subsets: ["latin"], variable: "--font-sans" });
 
-export const metadata: Metadata = { title: "SMELearn", description: "SMATech's course portal" };
+export const metadata: Metadata = { title: "SMALearn", description: "SMATech's course portal" };
 
 // Applies the theme before first paint, and records the device time zone (Intl, no permission) in a cookie
 // so the server renders times in it. Automatic (follow the device) is the default,

@@ -1,4 +1,4 @@
-# SMELearn Backend Build Plan
+# SMALearn Backend Build Plan
 
 <div class="meta">SMATech · Version 2.0 · 14 December 2026 · Supersedes version 1.0 (13 December 2026)</div>
 
@@ -6,10 +6,10 @@
 
 | Item | Detail |
 |---|---|
-| System | SMELearn, the SMATech learning portal |
+| System | SMALearn, the SMATech learning portal |
 | Version | 2.0, updated to record what was built and what remains |
 | Status | Phase 1 backend implemented and verified against the SMATech Supabase project |
-| Companion document | SMELearn Architecture Design, version 2.0 |
+| Companion document | SMALearn Architecture Design, version 2.0 |
 
 ### Changes from version 1.0
 
@@ -29,7 +29,7 @@
 
 ## 1. Summary
 
-SMELearn uses a fresh Supabase schema built around four roles, with every access rule in the database. The Next.js pages were ported from the approved prototype screen by screen, and file uploads go directly from the browser to Supabase Storage. The backend lives in the same Next.js application as the interface: Server Actions and route handlers in `src`, and the database in `supabase/migrations`.
+SMALearn uses a fresh Supabase schema built around four roles, with every access rule in the database. The Next.js pages were ported from the approved prototype screen by screen, and file uploads go directly from the browser to Supabase Storage. The backend lives in the same Next.js application as the interface: Server Actions and route handlers in `src`, and the database in `supabase/migrations`.
 
 ## 2. Constraints addressed in the design
 
@@ -342,7 +342,7 @@ Locally these live in `.env.local`, which is excluded from version control. Goog
 
 ### Applying the database
 
-- **The project that held the earlier LMS schema:** run `supabase/apply-to-existing-project.sql` once in the SQL Editor. It runs in one transaction, removes the earlier tables, creates the SMELearn schema, keeps existing sign-ins, restores the administrator and removes demonstration accounts.
+- **The project that held the earlier LMS schema:** run `supabase/apply-to-existing-project.sql` once in the SQL Editor. It runs in one transaction, removes the earlier tables, creates the SMALearn schema, keeps existing sign-ins, restores the administrator and removes demonstration accounts.
 - **A new project (production):** run `supabase/setup-new-project.sql` once. It contains migrations 0001 to 0010 and the domain seed in one transaction. After the first administrator signs in, run `supabase/set-first-admin.sql` with their email.
 - Both one-paste scripts are generated from the numbered migrations by `node supabase/tests/build-apply.mjs`; they are not edited by hand.
 
