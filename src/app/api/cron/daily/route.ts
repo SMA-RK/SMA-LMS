@@ -5,7 +5,7 @@ import { cleanAbandonedUploads } from "@/lib/cleanup";
 
 // Daily job (Vercel Cron sends "Authorization: Bearer $CRON_SECRET"):
 // 1. send any emails still waiting, 2. remind students 30 and 7 days before a
-// closed course's uploads are deleted, 3. delete uploads past their date,
+// closed course's uploads are deleted, 3. delete uploads (submissions and students' notes) past their date,
 // 4. clear uploads abandoned mid-way (tab closed before "Submit" finished).
 export async function GET(req: NextRequest) {
   if (!process.env.CRON_SECRET || req.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}`) return new NextResponse("Unauthorized", { status: 401 });
@@ -26,10 +26,15 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  // retention: delete submission files of courses past files_expire_on
+  // retention: delete students' own notes and submission files of courses past files_expire_on
   let deleted = 0;
   const { data: expired } = await sb.from("courses").select("id").eq("status", "closed").lte("files_expire_on", today);
   for (const c of expired ?? []) {
+    const { data: notes } = await sb.from("student_notes").select("id, storage_path").eq("course_id", c.id).limit(1000);
+    if (notes?.length) {
+      const { error } = await sb.storage.from("notes").remove(notes.map((n) => n.storage_path));
+      if (!error) { await sb.from("student_notes").delete().in("id", notes.map((n) => n.id)); deleted += notes.length; }
+    }
     const { data: as } = await sb.from("assignments").select("id").eq("course_id", c.id);
     const aids = (as ?? []).map((a) => a.id);
     if (!aids.length) continue;

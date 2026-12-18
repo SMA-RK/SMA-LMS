@@ -14,7 +14,9 @@ import { fmtWhen } from "@/lib/format";
 // holds only what they can already open. It is stored in the private exports bucket
 // and handed out on a 60-second link, so its size isn't capped by the response limit.
 
-const MAX_TOTAL = 500 * 1_048_576;
+// Supabase's Free plan stores files of up to 50 MB, and the zip is stored before it's handed out.
+// Files that would take it past this are left out and listed in README.txt. Raise it on Supabase Pro.
+const MAX_TOTAL = 45 * 1_048_576;
 const STORED = /\.(zip|pdf|png|jpe?g|gif|mp4|mov|docx|xlsx|pptx|gz|7z)$/i; // already compressed: store as is
 
 /** A name that is safe as a file or folder on Windows, macOS and Linux. */
@@ -43,6 +45,7 @@ export async function GET(req: NextRequest) {
   const root = zip.folder(safe(course.name))!;
   const used = new Set<string>();
   let total = 0, missing = 0;
+  const skipped: string[] = [];
   /** Adds a file at a unique path ("name (2).ext" on a clash). */
   const put = (path: string, data: Uint8Array | string) => {
     let p = path, n = 2;
@@ -53,12 +56,12 @@ export async function GET(req: NextRequest) {
   const add = async (bucket: Bucket, storagePath: string, path: string) => {
     const bytes = await readObject(bucket, storagePath);
     if (!bytes) { missing++; return; }
+    if (total + bytes.length > MAX_TOTAL) { skipped.push(path); return; }
     total += bytes.length;
-    if (total > MAX_TOTAL) throw new Error("too-big");
     put(path, bytes);
   };
 
-  try {
+  {
     // Course content, in the instructor's folders. Recording links go in one text file.
     for (const f of files.filter((f) => f.kind === "note" && f.storage_path)) {
       const dir = f.folder ? f.folder.split("/").map(safe).join("/") + "/" : "";
@@ -89,9 +92,6 @@ export async function GET(req: NextRequest) {
         await add("submissions", f.storage_path, `${dir}/${safe(f.file_name)}`);
       }
     }
-  } catch (e) {
-    if (e instanceof Error && e.message === "too-big") return new NextResponse("This course is over 500 MB. Download the files one by one, or ask your instructor.", { status: 413 });
-    throw e;
   }
 
   put("README.txt", [
@@ -102,6 +102,7 @@ export async function GET(req: NextRequest) {
     "My notes         the notes you uploaded to this course",
     "Assignments      one folder per assignment: what you handed in, your grade and feedback",
     "                 (for GitHub assignments, a link to your repository)",
+    ...(skipped.length ? ["", `Too big to fit in one download (over ${MAX_TOTAL / 1_048_576} MB), so these were left out. Download them one by one from the course:`, ...skipped.map((p) => "  " + p)] : []),
     ...(missing ? ["", `${missing} file${missing === 1 ? " was" : "s were"} no longer stored and couldn’t be included.`] : []),
   ].join("\n") + "\n");
 

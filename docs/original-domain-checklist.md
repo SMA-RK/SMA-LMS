@@ -32,7 +32,7 @@ Everything that was set up for the temporary domain and must be repeated or chan
 
 | # | Where | Setting | Temporary domain | Original domain | Guide | Done |
 |---|---|---|---|---|---|---|
-| 9 | Supabase | Database structure | Current project, migrations 0001 to 0011 | Run `setup-new-project.sql` once on the new project | 6.3 | |
+| 9 | Supabase | Database structure | Current project, migrations 0001 to 0012 | Run `setup-new-project.sql` once on the new project | 6.3 | |
 | 10 | Supabase | Storage buckets | Exist | Created by the same script; confirm all three are private | 6.3 | |
 | 11 | Supabase | Google provider | Test OAuth client | SMATech's OAuth client ID and secret | 8 | |
 | 12 | Supabase | Email provider | As today | Off, after `npm run test:live` has passed | 11.3 | |
