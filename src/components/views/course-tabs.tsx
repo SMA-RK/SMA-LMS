@@ -1,4 +1,5 @@
 // The course page's tabs (prototype CT.*), shared by students, instructors and admins.
+import { LengthField } from "@/components/LengthField";
 import Link from "next/link";
 import type { Viewer, CourseCard } from "@/lib/queries";
 import * as Q from "@/lib/queries";
@@ -184,7 +185,7 @@ export async function Sessions({ v, cv, sp }: Ctx) {
     <List>
       {shown.map((s) => {
         const row = <Row key={s.id} t={when(s.starts_at)} s={sub(s)} ic={s.status === "cancelled" ? "xmark_circle" : "calendar"} ict={s.status === "cancelled" ? "r" : today(s.starts_at) === "Today" ? "o" : ""} dim={s.status === "cancelled"} button={!stu} rt={pill(s)} chev={!stu} />;
-        return stu ? row : <SessionForm key={s.id} courseId={c.id} session={s} row={row} tz={tz} />;
+        return stu ? row : <SessionForm key={s.id} courseId={c.id} session={s} row={row} tz={tz} length={c.meet_duration_min} />;
       })}
     </List>
   ) : <Empty ic="calendar" t="No upcoming classes" />;
@@ -201,7 +202,7 @@ export async function Sessions({ v, cv, sp }: Ctx) {
           </List>
         </>
       )}
-      <SecH t={all ? "All upcoming classes" : "Next two weeks"}>{!stu && <SessionForm courseId={c.id} tz={tz} />}</SecH>
+      <SecH t={all ? "All upcoming classes" : "Next two weeks"}>{!stu && <SessionForm courseId={c.id} tz={tz} length={c.meet_duration_min} />}</SecH>
       {list}
       {more > 0 && <p className="note"><Link href={`/courses/${c.id}/sessions?all=1`}>Show all {upcoming.length} upcoming classes</Link></p>}
       {stu ? <MyAttendance v={v} courseId={c.id} /> : <CourseAttendance courseId={c.id} tz={tz} />}
@@ -275,7 +276,7 @@ async function AttendanceDetail({ courseId, sessionId, tz }: { courseId: string;
         <ActBtn action={A.syncAttendance.bind(null, s.id)} label={s.attendance_synced_at ? "Sync again" : "Sync from Zoom"} cls="s sm" />
       </SecH>
       <p className="note" style={{ marginTop: -6 }}>
-        {present} of {d.students.length} present · {s.attendance_synced_at ? `synced ${relTime(s.attendance_synced_at)}` : "not synced yet"} · present = {need}+ of {s.duration_min} min · your own marks are never changed by a sync
+        {present} of {d.students.length} present · {s.attendance_synced_at ? `synced ${relTime(s.attendance_synced_at)}` : "not synced yet"} · present = {d.minPct}% of how long the class really ran in Zoom (at most {s.duration_min} min, so {need}+ min if it ran the full time) · your own marks are never changed by a sync
       </p>
       <List>
         {d.students.map(({ id, name, row }) => (
@@ -339,15 +340,16 @@ function RestoreForm({ courseId, row, tz }: { courseId: string; row: React.React
   );
 }
 
-function SessionForm({ courseId, session, row, tz }: { courseId: string; session?: { id: string; starts_at: string; topic: string; status: string }; row?: React.ReactNode; tz: string }) {
+function SessionForm({ courseId, session, row, tz, length }: { courseId: string; session?: { id: string; starts_at: string; topic: string; status: string; duration_min: number }; row?: React.ReactNode; tz: string; length: number }) {
   const z = session ? utcToZoned(session.starts_at, tz) : { ymd: utcToZoned(new Date(Date.now() + 86_400_000).toISOString(), tz).ymd, hhmm: "21:30" };
   return (
     <SheetForm trigger={{ label: "Add session", cls: "t sm", icon: "plus" }} row={row} title={session ? fmtDay(session.starts_at, tz) : "Add session"} ok={session ? "Save" : "Add"} action={A.saveSession.bind(null, courseId, session?.id ?? null)}>
       <Fl label="Topic" name="topic"><input className="inp" name="topic" defaultValue={session?.topic} placeholder="e.g. Office hours" /></Fl>
       <div className="two">
         <Fl label="Date" name="date"><input className="inp" type="date" name="date" defaultValue={z.ymd} /></Fl>
-        <Fl label={`Start time (${tzLabel(tz)})`}><input className="inp" type="time" name="time" defaultValue={z.hhmm} step={900} /></Fl>
+        <Fl label={`Start time (${tzLabel(tz)})`}><input className="inp" type="time" name="time" defaultValue={z.hhmm} step={60} /></Fl>
       </div>
+      <Fl label="Length" name="duration" hint="Only this class. The weekly schedule keeps its own length."><LengthField value={session?.duration_min ?? length} /></Fl>
       {session && (session.status === "cancelled"
         ? <ActBtn action={A.setSessionStatus.bind(null, session.id, "scheduled")} label="Restore session" cls="s w" />
         : <ActBtn action={A.setSessionStatus.bind(null, session.id, "cancelled")} label="Cancel this session" cls="d w" />)}

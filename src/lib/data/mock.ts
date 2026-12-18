@@ -267,6 +267,7 @@ const RPC: { [N in RpcName]: (c: Ctx, a: Rpcs[N]["args"]) => Rpcs[N]["result"] }
   upsert_session(c, a) {
     need(c.teaches(a.course_id));
     need(a.topic.trim(), "Give the session a topic");
+    if (a.duration_min != null && !(a.duration_min >= 5 && a.duration_min <= 300)) throw new DbError("Enter 5 to 300 minutes", "duration");
     if (a.id) {
       const s = c.S.sessions.find((x) => x.id === a.id && x.course_id === a.course_id);
       need(s);
@@ -288,7 +289,7 @@ const RPC: { [N in RpcName]: (c: Ctx, a: Rpcs[N]["args"]) => Rpcs[N]["result"] }
     need(x.status !== "closed", "This course is closed.");
     if (!a.days.length || a.days.some((d) => d < 1 || d > 7)) throw new DbError("Pick at least one day", "days");
     if (!a.time) throw new DbError("Pick a start time", "time");
-    if (!(a.duration_min >= 15 && a.duration_min <= 300)) throw new DbError("Enter 15 to 300 minutes", "duration");
+    if (!(a.duration_min >= 5 && a.duration_min <= 300)) throw new DbError("Enter 5 to 300 minutes", "duration");
     Object.assign(x, { meet_days: [...new Set(a.days)].sort(), meet_time: a.time, meet_duration_min: a.duration_min, schedule_text: a.schedule_text.trim().slice(0, 120) });
     syncSessions(c.S, x.id);
     return c.S.sessions.filter((s) => s.course_id === x.id && s.from_schedule && Date.parse(s.starts_at) > Date.now()).length;
@@ -701,7 +702,8 @@ const RPC: { [N in RpcName]: (c: Ctx, a: Rpcs[N]["args"]) => Rpcs[N]["result"] }
   apply_attendance(c, a) {
     const s = c.S.sessions.find((x) => x.id === a.session_id);
     need(s && c.teaches(s.course_id));
-    const needMin = Math.ceil((s!.duration_min * c.S.app_settings[0].attendance_min_pct) / 100);
+    const base = a.class_min && a.class_min > 0 ? Math.min(a.class_min, s!.duration_min) : s!.duration_min; // mirrors 0014
+    const needMin = Math.max(1, Math.ceil((base * c.S.app_settings[0].attendance_min_pct) / 100));
     let n = 0;
     for (const e of c.S.enrollments.filter((x) => x.course_id === s!.course_id && x.status === "approved")) {
       const r = a.rows.find((x) => x.student_id === e.student_id);

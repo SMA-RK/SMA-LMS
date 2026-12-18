@@ -1,7 +1,7 @@
 // Unit tests for the Zoom client and attendance matching, with Zoom faked.
 // Run: npm run test:zoom
 import { classParticipants, encodeUuid, meetingIdFrom, resetZoomToken } from "../../src/lib/zoom.ts";
-import { tally, syncSession } from "../../src/lib/attendance.ts";
+import { tally, syncSession, classLength } from "../../src/lib/attendance.ts";
 
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) { pass++; console.log("  ✓ " + m); } else { fail++; console.log("  ✗ " + m); } };
@@ -80,12 +80,22 @@ let applied = null;
 const deps = (over = {}) => ({
   session: async () => ({ id: "x", starts_at: "2026-01-05T16:00:00.000Z", duration_min: 90, status: "scheduled", zoom_url: "https://zoom.us/j/88120044171", ...over }),
   roster: async () => roster,
-  apply: async (_id, rows, un, inst) => { applied = { rows, un, inst }; return roster.length; },
+  apply: async (_id, rows, un, inst, classMin) => { applied = { rows, un, inst, classMin }; return roster.length; },
   participants: async () => ({ instance: "i1", participants: [P("Emily Chen", "emily.chen@gmail.com", 0, 90)] }),
 });
 ok((await syncSession("x", deps())).startsWith("Attendance updated: 1 student"), "a sync saves matched students");
 ok(applied.rows[0].student_id === "s1" && applied.inst === "i1", "the instance and rows are passed to the database");
-ok((await syncSession("x", deps({ starts_at: new Date(Date.now() + 3600_000).toISOString() }))).includes("once the class has ended"), "a class that hasn't ended isn't synced");
+ok((await syncSession("x", deps({ starts_at: new Date(Date.now() + 3600_000).toISOString() }))).includes("once the class has taken place"), "a class that hasn't started isn't synced");
+ok((await syncSession("x", deps({ starts_at: new Date(Date.now() - 10 * 60_000).toISOString() }))).startsWith("Attendance updated"), "a class that ended early can be synced before its scheduled end");
+
+console.log("Real class length");
+ok(classLength([P("Host", "host@x.com", 2, 25), P("Emily Chen", "emily.chen@gmail.com", 5, 20)]) === 23, "length runs from the first join to the last leave (host included)");
+ok(classLength([{ name: "A", email: null, join_time: null, leave_time: null, seconds: 600 }]) === null, "no join and leave times: no length (the scheduled length is used)");
+applied = null;
+const msg = await syncSession("x", { ...deps(), participants: async () => ({ instance: "i2", participants: [P("Host", "h@x.com", 0, 20), P("Emily Chen", "emily.chen@gmail.com", 1, 12)] }) });
+ok(applied.classMin === 20 && msg.includes("ran 20 min") && msg.includes("from 20 min"), "an early end passes the real length (20 of 90 min) to the database");
+await syncSession("x", { ...deps(), participants: async () => ({ instance: "i3", participants: [P("Host", "h@x.com", 0, 120), P("Emily Chen", "emily.chen@gmail.com", 0, 120)] }) });
+ok(applied.classMin === 120, "a class that ran over passes its real length; the database caps it at the scheduled 90");
 let err = "";
 try { await syncSession("x", deps({ zoom_url: "https://zoom.us/my/priya" })); } catch (e) { err = e.message; }
 ok(/no meeting ID/.test(err), "a link without a meeting ID gives a clear message");

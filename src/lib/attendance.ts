@@ -47,23 +47,39 @@ export function tally(participants: Participant[], roster: RosterRow[]): { match
 export type SyncDeps = {
   session(id: string): Promise<{ id: string; starts_at: string; duration_min: number; status: string; zoom_url: string | null } | null>;
   roster(sessionId: string): Promise<RosterRow[]>;
-  apply(sessionId: string, rows: Matched[], unmatched: Unmatched[], instance: string): Promise<number>;
+  apply(sessionId: string, rows: Matched[], unmatched: Unmatched[], instance: string, classMin: number | null): Promise<number>;
   participants?: (meetingId: string, startsAt: string) => Promise<{ instance: string; participants: Participant[] } | null>;
 };
+
+/**
+ * How long the class really ran: from the first person joining to the last person leaving
+ * (the host included), in whole minutes. Null when Zoom gave no join and leave times.
+ */
+export function classLength(ps: Participant[]): number | null {
+  const joins = ps.map((p) => p.join_time && Date.parse(p.join_time)).filter((t): t is number => !!t);
+  const leaves = ps.map((p) => p.leave_time && Date.parse(p.leave_time)).filter((t): t is number => !!t);
+  if (!joins.length || !leaves.length) return null;
+  const min = Math.round((Math.max(...leaves) - Math.min(...joins)) / 60_000);
+  return min > 0 ? min : null;
+}
 
 export async function syncSession(sessionId: string, d: SyncDeps): Promise<string> {
   const s = await d.session(sessionId);
   if (!s) throw new ZoomError("Class not found.");
   if (s.status === "cancelled") return "This class was cancelled.";
-  if (Date.parse(s.starts_at) + s.duration_min * 60_000 > Date.now()) return "Attendance is available once the class has ended.";
+  // Zoom lists a meeting only once it has ended, so there's no need to wait for the scheduled end.
+  if (Date.parse(s.starts_at) > Date.now()) return "Attendance is available once the class has taken place.";
   const meetingId = meetingIdFrom(s.zoom_url);
   if (!meetingId) throw new ZoomError("The course’s Zoom link has no meeting ID. Use a link like zoom.us/j/1234567890.");
   if (!d.participants && !zoomConfigured()) throw new ZoomError("Zoom isn’t connected yet. Add the Zoom keys to the server settings.");
   const got = await (d.participants ?? classParticipants)(meetingId, s.starts_at);
-  if (!got) return "Zoom has no record of this class yet. Try again a little later.";
+  if (!got) return "Zoom has no record of this class yet. If the meeting has just ended, try again in a few minutes.";
   const { matched, unmatched } = tally(got.participants, await d.roster(sessionId));
-  await d.apply(sessionId, matched, unmatched, got.instance);
-  return `Attendance updated: ${matched.length} student${matched.length === 1 ? "" : "s"} found in Zoom${unmatched.length ? `, ${unmatched.length} not matched` : ""}.`;
+  const ran = classLength(got.participants);
+  await d.apply(sessionId, matched, unmatched, got.instance, ran);
+  const base = ran ? Math.min(ran, s.duration_min) : s.duration_min;
+  return `Attendance updated: ${matched.length} student${matched.length === 1 ? "" : "s"} found in Zoom${unmatched.length ? `, ${unmatched.length} not matched` : ""}. ` +
+    (ran ? `The class ran ${ran} min in Zoom, so present is worked out from ${base} min.` : `Zoom gave no times, so present is worked out from the scheduled ${base} min.`);
 }
 
 /** Service-role dependencies for the live database. */
@@ -82,8 +98,8 @@ export async function liveDeps(): Promise<SyncDeps> {
       if (error) throw error;
       return (data ?? []) as RosterRow[];
     },
-    async apply(id, rows, unmatched, instance) {
-      const { data, error } = await sb.rpc("apply_attendance", { p_session_id: id, p_rows: rows, p_unmatched: unmatched, p_instance: instance });
+    async apply(id, rows, unmatched, instance, classMin) {
+      const { data, error } = await sb.rpc("apply_attendance", { p_session_id: id, p_rows: rows, p_unmatched: unmatched, p_instance: instance, p_class_min: classMin });
       if (error) throw error;
       return data as number;
     },

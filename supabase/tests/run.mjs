@@ -226,6 +226,7 @@ ok(lateFirst.version === 1, "a first, late submission is still taken where late 
 console.log("Weekly schedule and cancelling classes");
 await fails(rpc(stu, "set_course_schedule", { course_id: course, days: [1, 2, 3, 4, 5], time: "21:30", duration_min: 90, schedule_text: "x" }), /permission/, "students can't set the schedule");
 await fails(rpc(inst, "set_course_schedule", { course_id: course, days: [], time: "21:30", duration_min: 90, schedule_text: "x" }), /Pick at least one day/, "a schedule needs at least one day");
+await fails(rpc(inst, "set_course_schedule", { course_id: course, days: [1], time: "21:30", duration_min: 4, schedule_text: "x" }), /5 to 300/, "a class is at least 5 minutes");
 const made = await rpc(inst, "set_course_schedule", { course_id: course, days: [1, 2, 3, 4, 5], time: "21:30", duration_min: 90, schedule_text: "Mon–Fri · 9:30 PM IST" });
 const planned = (await db.query("select count(*)::int n from generate_series('2027-01-04'::date, '2027-02-26'::date, '1 day') d where extract(isodow from d) between 1 and 5")).rows[0].n;
 ok(made === planned, `a Mon–Fri schedule creates one class per weekday (${made})`);
@@ -242,6 +243,10 @@ ok(await rpc(inst, "cancel_sessions", { course_id: course, from: "2027-01-12", t
 await fails(rpc(inst, "cancel_sessions", { course_id: course, from: "2027-01-20", to: "2027-01-10", cancel: true }), /on or after/, "an end date before the start is refused");
 const moving = (await db.query("select id from public.sessions where course_id = $1 and starts_at = '2027-01-19T16:00:00Z'", [course])).rows[0].id;
 await rpc(inst, "upsert_session", { id: moving, course_id: course, topic: "Live class", starts_at: "2027-01-20T16:00:00Z" });
+await fails(rpc(inst, "upsert_session", { course_id: course, topic: "Test", starts_at: "2027-01-21T16:00:00Z", duration_min: 2 }), /5 to 300/, "a single class is at least 5 minutes");
+{ const t = await rpc(inst, "upsert_session", { course_id: course, topic: "Zoom test", starts_at: "2027-01-21T16:00:00Z", duration_min: 5 });
+  ok((await db.query("select duration_min from public.sessions where id = $1", [t])).rows[0].duration_min === 5, "a single class can have its own length (5 minutes)");
+  await db.query("delete from public.sessions where id = $1", [t]); }
 await rpc(inst, "set_course_schedule", { course_id: course, days: [2, 4], time: "21:30", duration_min: 60, schedule_text: "Tue & Thu · 9:30 PM IST" });
 const slots = (await as(stu, "select id, starts_at from public.sessions where course_id = $1 and starts_at in ('2027-01-19T16:00:00Z', '2027-01-20T16:00:00Z')", [course]));
 ok(slots.length === 1 && slots[0].id === moving && new Date(slots[0].starts_at).toISOString() === "2027-01-20T16:00:00.000Z", "a rescheduled class stays moved and the schedule doesn't refill its old slot");
@@ -285,6 +290,15 @@ ok(n === enrolledIds.length, "a sync writes a row for every enrolled student");
 const att = Object.fromEntries((await db.query("select student_id, status, minutes, clicked_at from public.attendance where session_id = $1", [ses])).rows.map((r) => [r.student_id, r]));
 ok(att[stu].status === "present" && att[stu].minutes === 50, "50 of 90 minutes is present at the 50% threshold");
 ok(enrolledIds.filter((x) => x !== stu).every((x) => att[x].status === "absent"), "students not in Zoom are absent");
+{ // the class ended after 20 of its 90 minutes: present is 10+ minutes of the real 20
+  const other = enrolledIds.find((x) => x !== stu);
+  await rpc("service", "apply_attendance", { session_id: ses, rows: JSON.stringify([{ student_id: stu, minutes: 12, first_join: null }, { student_id: other, minutes: 9, first_join: null }]), unmatched: "[]", instance: "inst-1", class_min: 20 });
+  const r = Object.fromEntries((await db.query("select student_id, status from public.attendance where session_id = $1", [ses])).rows.map((x) => [x.student_id, x.status]));
+  ok(r[stu] === "present" && r[other] === "absent", "a class ended early: 12 of a real 20 minutes is present, 9 is not");
+  await rpc("service", "apply_attendance", { session_id: ses, rows: JSON.stringify([{ student_id: stu, minutes: 45, first_join: null }]), unmatched: "[]", instance: "inst-1", class_min: 150 });
+  ok((await db.query("select status from public.attendance where session_id = $1 and student_id = $2", [ses, stu])).rows[0].status === "present", "a class that ran over still needs only half the scheduled 90 minutes");
+  await rpc("service", "apply_attendance", { session_id: ses, rows: JSON.stringify([{ student_id: stu, minutes: 50, first_join: null }]), unmatched: "[]", instance: "inst-1" });
+}
 await rpc(inst, "set_attendance", { session_id: ses, student_id: stu, status: "absent" });
 await rpc("service", "apply_attendance", { session_id: ses, rows: JSON.stringify([{ student_id: stu, minutes: 80, first_join: null }]), unmatched: "[]", instance: "inst-1" });
 ok((await db.query("select status, source from public.attendance where session_id = $1 and student_id = $2", [ses, stu])).rows[0].status === "absent", "a sync never overrides the instructor's own mark");

@@ -61,7 +61,7 @@ export interface Rpcs {
   set_attendance: { args: { session_id: string; student_id: string; status: "present" | "absent" }; result: void };
   set_attendance_threshold: { args: { pct: number }; result: void };
   attendance_roster: { args: { session_id: string }; result: { student_id: string; full_name: string; email: string }[] };
-  apply_attendance: { args: { session_id: string; rows: { student_id: string; minutes: number; first_join: string | null }[]; unmatched: { name: string; email: string | null; minutes: number }[]; instance: string }; result: number };
+  apply_attendance: { args: { session_id: string; rows: { student_id: string; minutes: number; first_join: string | null }[]; unmatched: { name: string; email: string | null; minutes: number }[]; instance: string; class_min?: number }; result: number };
   mark_seen: { args: { course_id: string; sections: SeenSection[] }; result: void };
   update_settings: { args: { retention_days?: number; max_upload_mb?: number; require_approval?: boolean }; result: void };
   invite_lookup: { args: { token_hash: string }; result: { email: string; role: string; inviter: string; expires_at: string; state: "ok" | "used" | "expired" | "revoked" } | null };

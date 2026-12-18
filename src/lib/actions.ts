@@ -148,6 +148,7 @@ function readSchedule(f: FormData, tz: string) {
   const days = f.getAll("days").map(Number).filter((d) => d >= 1 && d <= 7);
   const time = str(f, "time"), duration_min = Number(str(f, "duration") || 90);
   if (!days.length) fail("Pick at least one day", "days");
+  if (!(Number.isInteger(duration_min) && duration_min >= 5 && duration_min <= 300)) fail("Enter 5 to 300 minutes", "duration");
   if (!/^\d{2}:\d{2}$/.test(time)) fail("Pick a start time", "time");
   // The form is filled in the viewer's own zone; the course keeps its weekly slot in IST.
   const ist = shiftSlot(days, time, tz, COURSE_TZ);
@@ -201,7 +202,9 @@ export async function saveSession(courseId: string, sessionId: string | null, f:
     if (!topic) fail("Give the session a topic", "topic");
     const date = str(f, "date"), time = str(f, "time");
     if (!date || !time) fail("Pick a date and time", "date");
-    await (await getDb()).rpc("upsert_session", { id: sessionId ?? undefined, course_id: courseId, topic, starts_at: zonedToUtc(date, time, await myTz()) });
+    const duration = Number(str(f, "duration") || 0);
+    if (str(f, "duration") && !(Number.isInteger(duration) && duration >= 5 && duration <= 300)) fail("Enter 5 to 300 minutes", "duration");
+    await (await getDb()).rpc("upsert_session", { id: sessionId ?? undefined, course_id: courseId, topic, starts_at: zonedToUtc(date, time, await myTz()), duration_min: duration || undefined });
     return sessionId ? "Session updated. Students see the change on Home and Sessions." : "Session added";
   });
 }
@@ -248,7 +251,7 @@ export async function syncAttendance(sessionId: string) {
         return await syncSession(sessionId, {
           session: async () => ({ ...s, zoom_url: (await db.select("course_zoom", { course_id: c.id }))[0]?.url ?? null }),
           roster: (id) => db.rpc("attendance_roster", { session_id: id }),
-          apply: (id, rows, unmatched, instance) => db.rpc("apply_attendance", { session_id: id, rows, unmatched, instance }),
+          apply: (id, rows, unmatched, instance, classMin) => db.rpc("apply_attendance", { session_id: id, rows, unmatched, instance, class_min: classMin ?? undefined }),
           participants: async (_m, startsAt) => demoParticipants(await db.rpc("attendance_roster", { session_id: sessionId }), startsAt, s.duration_min),
         });
       }

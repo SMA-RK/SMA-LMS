@@ -1,5 +1,6 @@
 // Shared pieces used by several screens.
 import { createCourse, messageStudent } from "@/lib/actions";
+import { LengthField } from "@/components/LengthField";
 import { domains, getViewer } from "@/lib/queries";
 import { InfoSheet, JoinGate, SessionWhen, SheetForm, ZoomLink } from "@/components/client";
 import { getSettings } from "@/lib/queries";
@@ -104,10 +105,7 @@ export function ScheduleFields({ days, time, duration, tz }: { days: number[]; t
       <div className="two">
         <Fl label={`Start time (${zone})`} name="time"><input className="inp" type="time" name="time" defaultValue={time.slice(0, 5)} step={900} /></Fl>
         <Fl label="Length" name="duration">
-          <select className="inp" name="duration" defaultValue={String(duration)}>
-            {[45, 60, 75, 90, 120, 150, 180].map((m) => <option key={m} value={m}>{m < 60 ? `${m} minutes` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`}</option>)}
-            {![45, 60, 75, 90, 120, 150, 180].includes(duration) && <option value={duration}>{duration} minutes</option>}
-          </select>
+          <LengthField value={duration} />
         </Fl>
       </div>
       {changesClocks(tz) && <Banner>Classes keep a fixed India time. When clocks change in your time zone, they move by one hour for you. After each change, open Weekly schedule and save the time you want again.</Banner>}
