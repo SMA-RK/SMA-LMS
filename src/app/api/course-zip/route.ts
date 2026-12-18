@@ -20,6 +20,8 @@ const MAX_TOTAL = 45 * 1_048_576;
 const STORED = /\.(zip|pdf|png|jpe?g|gif|mp4|mov|docx|xlsx|pptx|gz|7z)$/i; // already compressed: store as is
 
 /** A name that is safe as a file or folder on Windows, macOS and Linux. */
+/** A name that may carry folders ("src/model.py"): each part made safe, the folders kept. */
+const safePath = (s: string) => s.split("/").filter(Boolean).map((p) => safe(p)).join("/");
 const safe = (s: string) => s.replace(/\s*:\s*/g, " - ").replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "-").replace(/^[.\s]+|[.\s]+$/g, "").slice(0, 120) || "untitled";
 
 export async function GET(req: NextRequest) {
@@ -70,7 +72,7 @@ export async function GET(req: NextRequest) {
     const recs = files.filter((f) => f.kind === "recording");
     if (recs.length) put("Course content/Recording links.txt", recs.map((r) => `${r.title}\n${r.url}\n`).join("\n"));
 
-    for (const n of notes) await add("notes", n.storage_path, `My notes/${safe(n.title)}`);
+    for (const n of notes) await add("notes", n.storage_path, `My notes/${safePath(n.title)}`);
 
     // Assignments: one numbered folder each, in due-date order.
     const width = String(published.length).length;
@@ -89,7 +91,7 @@ export async function GET(req: NextRequest) {
       put(`${dir}/About this assignment.txt`, lines.join("\n") + "\n");
       if (s?.repo_url) put(`${dir}/GitHub repository.url`, `[InternetShortcut]\nURL=${s.repo_url}\n`);
       for (const f of subFiles.filter((x) => s && x.submission_id === s.id && x.version === s.current_version && x.check_status === "ok" && !x.deleted_at)) {
-        await add("submissions", f.storage_path, `${dir}/${safe(f.file_name)}`);
+        await add("submissions", f.storage_path, `${dir}/${safePath(f.file_name)}`);
       }
     }
   }

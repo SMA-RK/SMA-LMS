@@ -9,9 +9,11 @@ import * as A from "@/lib/actions";
 import { Confirm, toast, useAct } from "@/components/client";
 import { Ext, I } from "@/components/ui";
 import { fmtSize } from "@/lib/format";
+import { fromDrop, fromInput, type Picked } from "./course-client";
 
 const PROGRAMS = ["exe", "msi", "bat", "cmd", "com", "scr", "dll", "app", "dmg", "pkg", "apk", "jar", "vbs", "ps1"];
-type Staged = { file: File; ext: string; err: string };
+type Staged = { file: File; name: string; ext: string; err: string }; // name keeps the folder: "src/model.py"
+const MAX_FILES = 50;
 
 export function UploadBox({ assignmentId, types, maxMb, late, replacing, onCancel }: {
   assignmentId: string; types: string[]; maxMb: number; late: boolean; replacing: boolean; onCancel?: string;
@@ -23,29 +25,33 @@ export function UploadBox({ assignmentId, types, maxMb, late, replacing, onCance
   const { act } = useAct();
   const label = types.length ? types.map((t) => "." + t).join(", ") : "Any file type";
 
-  const stage = (list: FileList | null) => {
-    if (!list) return;
-    const add = [...list].map((file) => {
+  const stage = (picked: Picked[]) => {
+    if (!picked.length) return;
+    const add = picked.map(({ file, dir }) => {
+      const name = dir ? `${dir}/${file.name}` : file.name;
       const ext = (file.name.split(".").pop() ?? "").toLowerCase();
       const err = PROGRAMS.includes(ext) ? "Programs can’t be uploaded" : types.length && !types.includes(ext) ? `This assignment takes ${label} files` : file.size > maxMb * 1_048_576 ? `Over ${maxMb} MB` : file.size === 0 ? "This file is empty" : "";
-      return { file, ext, err };
+      return { file, name, ext, err };
     });
-    setStaged((s) => [...s.filter((x) => !add.some((a) => a.file.name === x.file.name)), ...add]);
+    // From a folder, quietly leave out files this assignment doesn't take (a README, a cache folder) and say how many.
+    const keep = add.filter((x, i) => !(picked[i].dir && types.length && !types.includes(x.ext)));
+    if (keep.length < add.length) toast(`Left out ${add.length - keep.length} ${add.length - keep.length === 1 ? "file" : "files"} from the folder that this assignment doesn’t take (${label}).`, "info_circle");
+    setStaged((s) => [...s.filter((x) => !keep.some((a) => a.name === x.name)), ...keep]);
   };
 
   const submit = async () => {
     setBusy(true);
     try {
-      const intents = staged.map(({ file }) => ({ name: file.name, size: file.size, type: file.type || "application/octet-stream" }));
+      const intents = staged.map(({ file, name }) => ({ name, size: file.size, type: file.type || "application/octet-stream" }));
       const b = await A.beginUpload(assignmentId, intents);
       if (!b.ok) return toast(b.error, "exclamationmark_circle");
       const { submissionId, version, uploads } = b.data as { submissionId: string; version: number; uploads: { id: string; name: string; url: string }[] };
       const sizes: Record<string, number> = {};
       for (const u of uploads) {
-        const f = staged.find((s) => s.file.name === u.name)!.file;
+        const f = staged.find((s) => s.name === u.name)!.file;
         sizes[u.id] = f.size;
         const put = await fetch(u.url, { method: "PUT", body: f, headers: { "content-type": f.type || "application/octet-stream", "x-upsert": "false" } }).catch(() => null);
-        if (!put?.ok) return toast(`${f.name} didn’t upload. Check your connection and try again.`, "exclamationmark_circle");
+        if (!put?.ok) return toast(`${u.name} didn’t upload. Check your connection and try again.`, "exclamationmark_circle");
       }
       const r = await act(() => A.finishUpload(submissionId, version, sizes));
       if (r.ok) {
@@ -57,23 +63,30 @@ export function UploadBox({ assignmentId, types, maxMb, late, replacing, onCance
     }
   };
 
-  const bad = staged.some((s) => s.err);
+  const bad = staged.some((s) => s.err) || staged.length > MAX_FILES;
   return (
     <>
-      <label className={`drop${over ? " over" : ""}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
-        onDrop={(e) => { e.preventDefault(); setOver(false); stage(e.dataTransfer.files); }}>
+      <div className={`drop${over ? " over" : ""}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
+        onDrop={async (e) => { e.preventDefault(); setOver(false); stage(await fromDrop(e.dataTransfer)); }}>
         <I n="arrow_up_doc" />
-        <b>Drop files here</b> or choose files
-        <div style={{ fontSize: 13, marginTop: 4 }}>{label} · up to {maxMb} MB each</div>
-        <input type="file" multiple className="vh" accept={types.length ? types.map((t) => "." + t).join(",") : undefined} onChange={(e) => { stage(e.target.files); e.target.value = ""; }} />
-      </label>
+        <b>Drop files or a folder here</b>
+        <div style={{ fontSize: 13, marginTop: 4 }}>{label} · up to {maxMb} MB each · folders keep their structure</div>
+        <div className="actions" style={{ justifyContent: "center", marginTop: 12 }}>
+          <label className="btn s sm"><I n="doc" />Choose files
+            <input type="file" multiple className="vh" accept={types.length ? types.map((t) => "." + t).join(",") : undefined} onChange={(e) => { stage(fromInput(e.target.files)); e.target.value = ""; }} />
+          </label>
+          <label className="btn s sm"><I n="folder" />Choose a folder
+            <input type="file" multiple className="vh" {...{ webkitdirectory: "" }} onChange={(e) => { stage(fromInput(e.target.files)); e.target.value = ""; }} />
+          </label>
+        </div>
+      </div>
       {staged.length > 0 && (
         <div className="list mt2">
           {staged.map((s) => (
-            <div className="file" key={s.file.name}>
+            <div className="file" key={s.name}>
               <Ext k={s.ext || "file"} cls={s.err ? "no" : "ok"} />
               <div className="tx" style={{ flex: 1 }}>
-                <div className="t1" style={{ fontWeight: 500 }}>{s.file.name}</div>
+                <div className="t1" style={{ fontWeight: 500 }}>{s.name}</div>
                 {s.err ? <div className="err"><I n="exclamationmark_circle" /> {s.err}</div> : <div className="t2" style={{ fontSize: 13, color: "var(--ink2)" }}>{fmtSize(s.file.size)}</div>}
               </div>
               <button type="button" className="btn d sm" disabled={busy} onClick={() => setStaged(staged.filter((x) => x !== s))}>Remove</button>
@@ -81,6 +94,7 @@ export function UploadBox({ assignmentId, types, maxMb, late, replacing, onCance
           ))}
         </div>
       )}
+      {staged.length > MAX_FILES && <div className="err mt2"><I n="exclamationmark_circle" /> That’s {staged.length} files. Hand in up to {MAX_FILES}, or zip the folder first.</div>}
       <div className="actions right mt2">
         {late && <span className="note" style={{ margin: "0 auto 0 0" }}>Past due. This will be marked late.</span>}
         {replacing && onCancel && <button type="button" className="btn t" onClick={() => router.replace(onCancel, { scroll: false })}>Cancel</button>}

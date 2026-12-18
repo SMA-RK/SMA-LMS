@@ -305,13 +305,16 @@ export async function beginNote(courseId: string, file: UploadIntent): Promise<R
     return { data: { path, url: await signedUploadUrl("notes", path) } };
   });
 }
-export async function finishNote(courseId: string, file: UploadIntent, path: string) {
+export async function finishNote(courseId: string, file: UploadIntent, path: string, dir = "") {
   return run(async () => {
+    // A note picked inside a folder keeps the folder in its title ("Week 1/summary.pdf").
+    const title = dir ? `${dir}/${file.name}` : file.name;
+    if (title.length > 300 || /(^|\/)\.\.?(\/|$)/.test(title)) fail("That file or folder name can’t be used.");
     const bytes = await readObject("notes", path);
     if (!bytes || bytes.length !== file.size) fail(`${file.name} didn’t upload. Try again.`);
     const check = checkFile(file.name, bytes!, file.size);
     if (!check.ok && /Programs/.test(check.note ?? "")) { await removeObjects("notes", [path]); fail(`${file.name}: programs can’t be uploaded`); }
-    await (await getDb()).rpc("add_student_note", { course_id: courseId, title: file.name, storage_path: path, size_bytes: file.size });
+    await (await getDb()).rpc("add_student_note", { course_id: courseId, title, storage_path: path, size_bytes: file.size });
     return `${file.name} saved to your notes`;
   });
 }
@@ -450,7 +453,7 @@ export async function finishUpload(submissionId: string, version: number, sizes:
     if (!res.ok) {
       await removeObjects("submissions", files.map((f) => f.storage_path));
       const bad = checks.find((c) => !c.ok);
-      fail(`${bad?.name}: ${bad?.note ?? "this file failed a check"}. Your earlier submission is unchanged.`);
+      fail(`${bad?.name}: ${(bad?.note ?? "this file failed a check").replace(/\.$/, "")}. Your earlier submission is unchanged.`);
     }
     return version > 1 ? "Submission replaced. Your earlier files are kept in its history." : "Submitted. You can replace your files until the due date.";
   });

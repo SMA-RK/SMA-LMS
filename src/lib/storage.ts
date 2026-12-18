@@ -52,6 +52,7 @@ export async function removeObjects(bucket: Bucket, paths: string[]) {
 
 /** A short-lived link to one file. Only call after a row read (RLS) said yes. */
 export async function signedDownloadUrl(bucket: Bucket, path: string, fileName: string, inline = false): Promise<string> {
+  fileName = fileName.split("/").pop() || fileName; // a file handed in inside a folder downloads under its own name
   if (isMock()) return mockUrl(bucket, path, `&name=${encodeURIComponent(fileName)}${inline ? "&inline=1" : ""}`);
   const sb = await userClient();
   const { data, error } = await sb.storage.from(bucket).createSignedUrl(path, 60, inline ? undefined : { download: fileName });

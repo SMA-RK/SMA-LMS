@@ -466,7 +466,7 @@ const RPC: { [N in RpcName]: (c: Ctx, a: Rpcs[N]["args"]) => Rpcs[N]["result"] }
     const late = Date.now() > Date.parse(x!.due_at);
     need(!(late && x!.late_policy === "block"), "Submissions are closed for this assignment.");
     need(!(late && c.S.submissions.some((s) => s.assignment_id === x!.id && s.student_id === c.uid && s.current_version > 0)), "The due date has passed, so your submission can’t be changed.");
-    need(a.files.length > 0 && a.files.length <= 10, "Add between 1 and 10 files.");
+    need(a.files.length > 0 && a.files.length <= 50, "Add between 1 and 50 files.");
     const maxMb = x!.max_upload_mb ?? c.S.app_settings[0].max_upload_mb;
     const max = maxMb * 1_048_576;
     for (const f of a.files) {

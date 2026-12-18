@@ -178,11 +178,11 @@ export function AssignmentActions({ courseId, graders, a, defaultMb }: { courseI
 }
 
 // ---------------- course notes upload ----------------
-type Picked = { file: File; dir: string };
+export type Picked = { file: File; dir: string };
 const MAX_BATCH = 300;
 
-/** Files dropped or picked, with the folder each sits in ("Week 1/Slides"). Hidden files like .DS_Store are skipped. */
-async function fromDrop(dt: DataTransfer): Promise<Picked[]> {
+/** Files dropped or picked, with the folder each sits in ("Week 1/Slides"). Hidden files and folders (.DS_Store, .git, .ipynb_checkpoints) are skipped. */
+export async function fromDrop(dt: DataTransfer): Promise<Picked[]> {
   const entries = [...dt.items].map((i) => i.webkitGetAsEntry?.()).filter((e): e is FileSystemEntry => !!e);
   if (!entries.length) return [...dt.files].map((file) => ({ file, dir: "" }));
   const out: Picked[] = [];
@@ -204,8 +204,8 @@ async function fromDrop(dt: DataTransfer): Promise<Picked[]> {
   for (const e of entries) await walk(e, "");
   return out;
 }
-const fromInput = (list: FileList | null): Picked[] =>
-  [...(list ?? [])].filter((f) => !f.name.startsWith(".")).map((file) => {
+export const fromInput = (list: FileList | null): Picked[] =>
+  [...(list ?? [])].filter((f) => !(f.webkitRelativePath || f.name).split("/").some((part) => part.startsWith("."))).map((file) => {
     const rel = file.webkitRelativePath || "";
     return { file, dir: rel.includes("/") ? rel.slice(0, rel.lastIndexOf("/")) : "" };
   });
@@ -278,8 +278,8 @@ export function CourseFileDrop({ courseId, into = "" }: { courseId: string; into
 
 /** Student: their own notes in this course, only they can see them. */
 export function NoteDrop({ courseId }: { courseId: string }) {
-  const up = useUploader((f) => A.beginNote(courseId, f), (f, path) => A.finishNote(courseId, f, path));
-  return <DropZone uploader={up} title="Drop your notes" hint="Only you can see these. They’re in your course download at the end. Up to 50 MB a file." />;
+  const up = useUploader((f) => A.beginNote(courseId, f), (f, path, dir) => A.finishNote(courseId, f, path, dir));
+  return <DropZone uploader={up} folders title="Drop your notes or whole folders" hint="Folders keep their structure. Only you can see these. They’re in your course download at the end. Up to 50 MB a file." />;
 }
 
 // ---------------- enrollment requests ----------------

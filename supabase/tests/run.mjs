@@ -125,6 +125,8 @@ await fails(rpc(stu, "begin_submission", { assignment_id: anyType, files: [{ nam
 await fails(rpc(stu, "begin_submission", { assignment_id: asg, files: [{ name: "a.exe", size: 10, type: "x" }] }), /takes \.ipynb, \.py/, "wrong file type refused");
 await fails(rpc(stu, "begin_submission", { assignment_id: asg, files: [{ name: "big.ipynb", size: 21 * 1048576, type: "x" }] }), /over 20 MB/, "file over the size limit refused");
 await fails(rpc(stu3, "begin_submission", { assignment_id: asg, files: [{ name: "a.ipynb", size: 10, type: "x" }] }), /not enrolled/, "non-enrolled student can't submit");
+await fails(rpc(stu, "begin_submission", { assignment_id: asg, files: [{ name: "work/../../x.ipynb", size: 10, type: "x" }] }), /name can’t be used/, "a folder name that climbs out is refused");
+await fails(rpc(stu, "begin_submission", { assignment_id: asg, files: Array.from({ length: 51 }, (_, i) => ({ name: `src/f${i}.py`, size: 10, type: "x" })) }), /between 1 and 50/, "more than 50 files refused");
 const b = await rpc(stu, "begin_submission", { assignment_id: asg, files: [{ name: "my work.ipynb", size: 1200, type: "application/json" }] });
 const path = b.files[0].storage_path;
 ok(path.split("/")[2] === stu && b.version === 1, "upload path is reserved under the student's own folder");
